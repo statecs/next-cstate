@@ -59,14 +59,14 @@ const ProjectsTabs: React.FC<ProjectsTabsProps> = ({ projects }) => {
                     <TagFilter
                         tags={tags}
                         active={tag}
-                        onPick={next => change(() => setTag(next))}
+                        onPick={next => change(() => setTag(now => (now === next ? null : next)))}
                         count={shown.length}
                     >
                         <button
                             type="button"
                             className="sort"
                             aria-label={`Sorted by ${sort}. Change order`}
-                            onClick={() => change(() => setSort(SORTS[(SORTS.indexOf(sort) + 1) % SORTS.length]))}
+                            onClick={() => change(() => setSort(now => SORTS[(SORTS.indexOf(now) + 1) % SORTS.length]))}
                         >
                             {sort} ↕
                         </button>

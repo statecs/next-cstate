@@ -4,6 +4,7 @@ import config from '@/utils/config';
 import {fetchEditorialPage, fetchWritingNavigation} from '@/utils/contentful';
 import { IndexSkeleton } from '@/components/Skeletons';
 import {getEditorialSeo} from '@/utils/helpers';
+import {byNewest} from '@/utils/projectIndex';
 
 import AuroraIndex from '@/components/AuroraIndex';
 import AuroraRail from '@/components/AuroraRail';
@@ -27,7 +28,7 @@ const fetchPosts = async (): Promise<Post[]> => {
       isMembersOnly: link.isMembersOnly,
       category: link.category,
       published: link.published || 'Not specified',
-    }));
+    })).sort(byNewest);
   } catch (error) {
     console.error('Error fetching writing navigation:', error);
     return [];

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -28,7 +28,7 @@ const WritingGrid: React.FC<WritingGridProps> = ({ posts, intro }) => {
     // The row pointed at. The pictures load when the pointer first gets to the list.
     const [peek, setPeek] = useState<{ row: number; on: boolean } | null>(null);
     const float = useRef<HTMLDivElement>(null);
-    const lastX = useRef(0);
+    const pointer = useRef({ x: 0, y: 0 });
     const settle = useRef(0);
     const live = useMotionAllowed('(hover: hover) and (min-width: 1024px)');
 
@@ -52,20 +52,29 @@ const WritingGrid: React.FC<WritingGridProps> = ({ posts, intro }) => {
         return Array.from(groups);
     }, [shown]);
 
-    /** Keeps the picture beside the pointer, leaning the way it moves. */
-    const follow = (e: React.PointerEvent) => {
-        const el = float.current;
-        if (!el || e.pointerType !== 'mouse') return;
-        const right = e.clientX + 340 < window.innerWidth;
-        const lean = Math.max(-9, Math.min(9, (e.clientX - lastX.current) * 0.6));
-        lastX.current = e.clientX;
-        // Clear of the bar at the top and the edge at the bottom.
-        const y = Math.max(96, Math.min(window.innerHeight - 216, e.clientY - 100));
-        const place = `translate(${e.clientX + (right ? 28 : -328)}px, ${y}px)`;
-        el.style.transform = `${place} rotate(${lean}deg)`;
-        window.clearTimeout(settle.current);
-        settle.current = window.setTimeout(() => (el.style.transform = place), 90);
+    /** Puts the picture beside the pointer, clear of the bar at the top and the edge at the bottom. */
+    const place = (lean = 0) => {
+        const { x, y } = pointer.current;
+        const left = x + (x + 340 < window.innerWidth ? 28 : -328);
+        const top = Math.max(96, Math.min(window.innerHeight - 216, y - 100));
+        float.current?.style.setProperty('transform', `translate(${left}px, ${top}px) rotate(${lean}deg)`);
     };
+
+    /** Keeps it there, leaning the way the pointer moves. */
+    const follow = (e: React.PointerEvent) => {
+        if (e.pointerType !== 'mouse') return;
+        const lean = Math.max(-9, Math.min(9, (e.clientX - pointer.current.x) * 0.6));
+        pointer.current = { x: e.clientX, y: e.clientY };
+        place(lean);
+        window.clearTimeout(settle.current);
+        settle.current = window.setTimeout(place, 90);
+    };
+
+    // In place before it is first painted, also when a scroll brought the row to a still pointer.
+    const floating = !!peek && live;
+    useLayoutEffect(() => {
+        if (floating) place();
+    }, [floating]);
 
     const leave = () => setPeek(p => p && { ...p, on: false });
 
@@ -76,6 +85,8 @@ const WritingGrid: React.FC<WritingGridProps> = ({ posts, intro }) => {
             href={`/writing/${entrySlug(post)}`}
             onPointerEnter={e => {
                 if (!live || extra?.row === undefined || e.pointerType !== 'mouse') return;
+                pointer.current = { x: e.clientX, y: e.clientY };
+                place();
                 setPeek({ row: extra.row, on: true });
             }}
         >
@@ -115,7 +126,7 @@ const WritingGrid: React.FC<WritingGridProps> = ({ posts, intro }) => {
             <TagFilter
                 tags={tags}
                 active={tag}
-                onPick={next => morph(() => setTag(next))}
+                onPick={next => morph(() => setTag(now => (now === next ? null : next)))}
                 count={shown.length}
             />
 
@@ -141,8 +152,7 @@ const WritingGrid: React.FC<WritingGridProps> = ({ posts, intro }) => {
             </div>
 
             {/* On <body>, as the page's own entrance would otherwise hold it in place. */}
-            {peek &&
-                live &&
+            {floating &&
                 createPortal(
                     <div ref={float} className={cn('aurora-peek', peek.on ? 'on' : '')} aria-hidden="true">
                         <div className="in">

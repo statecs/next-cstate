@@ -104,7 +104,7 @@ export const CaseStudyHeader = ({
                 <div className="aurora-entry-cover">
                     <ShimmerImage
                         src={coverImage}
-                        alt={coverImageDescription ?? ''}
+                        alt={coverImageDescription ?? title}
                         fill
                         priority
                         sizes="(max-width: 1160px) 94vw, 1088px"

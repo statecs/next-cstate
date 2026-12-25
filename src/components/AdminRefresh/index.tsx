@@ -16,10 +16,14 @@ const LABELS: Record<Status, string> = {
 /**
  * Clears the Contentful cache and revalidates, for admins who just published
  * an edit and don't want to wait on the webhook. Renders nothing for everyone
- * else. Lives inside the account dropdown, so the admin check only runs once
- * the menu is opened rather than on every page view.
+ * else. Lives inside the account dropdown and the phone menu, which add it when
+ * they are opened, so the admin check does not run on every page view.
  */
-const AdminRefresh: React.FC<{onDone?: () => void}> = ({onDone}) => {
+const AdminRefresh: React.FC<{
+    onDone?: () => void;
+    /** Only the button, for the phone menu, which has its own look. */
+    plain?: boolean;
+}> = ({onDone, plain}) => {
     const [isAdmin, setIsAdmin] = useState(false);
     const [status, setStatus] = useState<Status>('idle');
     const router = useRouter();
@@ -66,6 +70,16 @@ const AdminRefresh: React.FC<{onDone?: () => void}> = ({onDone}) => {
         }
     };
 
+    const label = <span aria-live="polite">{LABELS[status]}</span>;
+
+    if (plain) {
+        return (
+            <button type="button" onClick={refresh} disabled={status === 'working'}>
+                {label}
+            </button>
+        );
+    }
+
     const Icon = status === 'done' ? Check : status === 'error' ? AlertCircle : RefreshCw;
 
     return (
@@ -89,7 +103,7 @@ const AdminRefresh: React.FC<{onDone?: () => void}> = ({onDone}) => {
                                 : undefined
                     }}
                 />
-                <span aria-live="polite">{LABELS[status]}</span>
+                {label}
             </button>
         </li>
     );

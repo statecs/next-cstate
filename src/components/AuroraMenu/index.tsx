@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LogoutLink } from '@kinde-oss/kinde-auth-nextjs/components';
+import AdminRefresh from '@/components/AdminRefresh';
 
 interface AuroraMenuProps {
     links: { href: string; label: string }[];
@@ -25,8 +26,12 @@ const AuroraMenu: React.FC<AuroraMenuProps> = ({
 }) => {
     const ref = useRef<HTMLDialogElement>(null);
     const pathname = usePathname();
+    const [opened, setOpened] = useState(false);
     const close = () => ref.current?.close();
+    /** The page already open is no navigation, so the menu has to go by itself. */
+    const closeIfOn = (href: string) => href === pathname && close();
     const open = () => {
+        setOpened(true);
         ref.current?.showModal();
         // The menu itself rather than its first button, which would light up as if chosen.
         ref.current?.focus();
@@ -59,9 +64,7 @@ const AuroraMenu: React.FC<AuroraMenuProps> = ({
                             href={link.href}
                             aria-current={isActive(link.href) ? 'page' : undefined}
                             style={{ '--i': i } as React.CSSProperties}
-                            onClick={() => {
-                                if (link.href === pathname) close();
-                            }}
+                            onClick={() => closeIfOn(link.href)}
                         >
                             {link.label}
                         </Link>
@@ -77,8 +80,10 @@ const AuroraMenu: React.FC<AuroraMenuProps> = ({
                     </button>
                     {isAuthenticated && (
                         <>
-                            <Link href="/dashboard">Dashboard</Link>
+                            <Link href="/dashboard" onClick={() => closeIfOn('/dashboard')}>Dashboard</Link>
                             <LogoutLink>Sign out</LogoutLink>
+                            {/* Last, as it only turns up once the admin check is back. */}
+                            {opened && <AdminRefresh plain onDone={close} />}
                         </>
                     )}
                 </div>

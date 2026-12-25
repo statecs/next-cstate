@@ -30,6 +30,7 @@ export const topTags = (entries: Post[], limit = 6): string[] => {
 interface TagFilterProps {
     tags: string[];
     active: string | null;
+    /** The tag clicked, or null for all. Clicking the active one again should clear it. */
     onPick: (tag: string | null) => void;
     /** How many entries are left, announced to screen readers after a pick. */
     count: number;
@@ -45,7 +46,7 @@ const TagFilter: React.FC<TagFilterProps> = ({ tags, active, onPick, count, chil
                     key={tag ?? ''}
                     type="button"
                     aria-pressed={active === tag}
-                    onClick={() => onPick(active === tag ? null : tag)}
+                    onClick={() => onPick(tag)}
                 >
                     {tag ?? 'All'}
                 </button>

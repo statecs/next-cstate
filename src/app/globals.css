@@ -473,7 +473,7 @@ html:has(.aurora-sheet[open]) {
     border-top: 1px solid var(--aurora-line);
 }
 
-.aurora-menu-foot :is(a, button) {
+.aurora-menu .aurora-menu-foot :is(a, button) {
     min-height: 44px;
     color: var(--aurora-muted);
     font-size: 1rem;

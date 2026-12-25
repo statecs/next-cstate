@@ -38,6 +38,9 @@ const isHeading = (line: Line, colons: boolean) => {
   );
 };
 
+/** "Role: …" in plain text. One with a link stays in the text, where the link works. */
+const isFact = (line: Line) => line.every(node => node.nodeType === 'text') && FACT.test(textOf(line));
+
 const startsWith = (line: Line, pattern: RegExp) => line[0]?.nodeType === 'text' && pattern.test(line[0].value ?? '');
 const without = (line: Line, pattern: RegExp): Line => [
   { ...line[0], value: (line[0].value ?? '').replace(pattern, '') },
@@ -67,8 +70,13 @@ const paragraphOf = (lines: Line[]): Node => ({
 
 const listOf = (lines: Line[], pattern: RegExp): Node => ({
   nodeType: pattern === NUMBER ? 'ordered-list' : 'unordered-list',
-  data: pattern === NUMBER ? { start: Number(textOf(lines[0]).match(NUMBER)?.[1]) } : {},
-  content: lines.map(line => ({ nodeType: 'list-item', data: {}, content: [paragraphOf([without(line, pattern)])] })),
+  data: {},
+  content: lines.map(line => ({
+    nodeType: 'list-item',
+    // Numbers stay as typed, also where the text skips one.
+    data: pattern === NUMBER ? { value: Number(textOf(line).match(NUMBER)?.[1]) } : {},
+    content: [paragraphOf([without(line, pattern)])],
+  })),
 });
 
 const splitParagraph = (paragraph: Node, headingType: string, colons: boolean, first: boolean): Node[] => {
@@ -91,7 +99,7 @@ const splitParagraph = (paragraph: Node, headingType: string, colons: boolean, f
       while (end < lines.length && matches(lines[end])) end += 1;
       return lines.slice(i, end);
     };
-    const facts = first && !out.length && !text.length ? run(line => FACT.test(textOf(line))) : [];
+    const facts = first && !out.length && !text.length ? run(isFact) : [];
     const pattern = [BULLET, NUMBER].find(p => run(line => startsWith(line, p) && !isHeading(line, colons)).length > 1);
 
     if (facts.length > 1) {

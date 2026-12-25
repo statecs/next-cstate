@@ -274,8 +274,8 @@ export const ArticleText: React.FC<ArticleTextProps> = ({ description }) => {
                     ...options.renderNode,
                     [FACTS]: (node: any) => <EntryFacts facts={node.data.facts} />,
                     [BLOCKS.UL_LIST]: (_node: any, children: React.ReactNode) => <ul>{children}</ul>,
-                    [BLOCKS.OL_LIST]: (node: any, children: React.ReactNode) => <ol start={node.data?.start}>{children}</ol>,
-                    [BLOCKS.LIST_ITEM]: (_node: any, children: React.ReactNode) => <li>{children}</li>,
+                    [BLOCKS.OL_LIST]: (_node: any, children: React.ReactNode) => <ol>{children}</ol>,
+                    [BLOCKS.LIST_ITEM]: (node: any, children: React.ReactNode) => <li value={node.data?.value}>{children}</li>,
                 },
             })}
         </div>

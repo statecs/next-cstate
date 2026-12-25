@@ -116,6 +116,7 @@ const CollectionPage = async (props: Props) => {
                     metaDuration={collection.metaDuration}
                     metaEvent={collection.metaEvent}
                     coverImage={cover}
+                    coverImageDescription={collection.coverImage?.description}
                     ctaLabel={collection.ctaLabel}
                     ctaUrl={collection.ctaUrl}
                     secondaryCtaLabel={collection.secondaryCtaLabel}

@@ -17,11 +17,11 @@ import { entrySlug, entryYear } from '@/utils/projectIndex';
 const OPEN_CLASS = 'rail-open';
 const OPEN_KEY = 'listMenuManualState';
 
-const ACCESS: Record<string, (post: Post) => boolean> = {
-    Public: post => !!post.isPublic,
-    Members: post => post.isPublic == null && post.isMembersOnly == null,
-    Paid: post => !!post.isMembersOnly,
-};
+const ACCESS = new Map<string, (post: Post) => boolean>([
+    ['Public', post => !!post.isPublic],
+    ['Members', post => post.isPublic == null && post.isMembersOnly == null],
+    ['Paid', post => !!post.isMembersOnly],
+]);
 
 /** "Focus Indicators: A Developer's Guide" goes by its first part here. */
 const splitTitle = (title: string): [string, string] => {
@@ -59,7 +59,7 @@ const AuroraRail: React.FC<AuroraRailProps> = ({ section, posts }) => {
 
     const filters = useMemo(
         () => [
-            ...(section === 'writing' ? Object.keys(ACCESS) : []),
+            ...(section === 'writing' ? Array.from(ACCESS.keys()) : []),
             ...Array.from(new Set(posts.flatMap(categoriesOf))),
         ],
         [posts, section]
@@ -67,7 +67,7 @@ const AuroraRail: React.FC<AuroraRailProps> = ({ section, posts }) => {
     const shown = useMemo(
         () =>
             filter
-                ? posts.filter(post => (section === 'writing' && ACCESS[filter]?.(post)) || categoriesOf(post).includes(filter))
+                ? posts.filter(post => (section === 'writing' && ACCESS.get(filter)?.(post)) || categoriesOf(post).includes(filter))
                 : posts,
         [posts, filter, section]
     );
