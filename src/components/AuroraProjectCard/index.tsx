@@ -3,40 +3,40 @@
 import React, { useRef } from 'react';
 import Link from 'next/link';
 import ShimmerImage from '@/components/ShimmerImage';
+import { cn } from '@/utils/helpers';
 
 export interface AuroraProjectCardProps {
     href: string;
-    number: string;
-    badge: string;
-    badgeVariant?: 'default' | 'case-study' | 'writing';
     title: string;
-    blurb?: string;
-    tags?: string[];
-    /** Already-formatted for display — the card only prints what it is handed. */
-    dateLabel?: string;
-    /** Cover image for the entry. Omitted, the card renders as a plain panel. */
+    year?: string;
+    /** The rest of the quiet line under the title, after the year. */
+    details?: string[];
+    /** Cover image for the entry. */
     image?: string;
-    /** Stagger for the reveal transition, e.g. `{'--reveal-delay': '120ms'}`. */
+    /** Across the whole grid instead of one column. */
+    wide?: boolean;
+    /** Rise into view on the first visit. Off once the list has been filtered. */
+    reveal?: boolean;
     style?: React.CSSProperties;
 }
 
+/** A picture and a title. Phones list these as rows of just the year and the title. */
 const AuroraProjectCard: React.FC<AuroraProjectCardProps> = ({
     href,
-    number,
-    badge,
-    badgeVariant = 'default',
     title,
-    blurb,
-    tags = [],
-    dateLabel,
+    year,
+    details = [],
     image,
+    wide,
+    reveal,
     style,
 }) => {
     const ref = useRef<HTMLAnchorElement>(null);
 
+    // The light on the picture follows the pointer, and the picture leans toward it.
     const onMove = (e: React.PointerEvent<HTMLAnchorElement>) => {
         const el = ref.current;
-        if (!el) return;
+        if (!el || e.pointerType !== 'mouse') return;
         const r = el.getBoundingClientRect();
         el.style.setProperty('--mx', `${e.clientX - r.left}px`);
         el.style.setProperty('--my', `${e.clientY - r.top}px`);
@@ -45,36 +45,27 @@ const AuroraProjectCard: React.FC<AuroraProjectCardProps> = ({
             matchMedia('(prefers-reduced-motion: reduce)').matches
         )
             return;
-        el.style.setProperty('--rx', `${(((e.clientX - r.left) / r.width) - 0.5) * 7}deg`);
-        el.style.setProperty('--ry', `${(0.5 - ((e.clientY - r.top) / r.height)) * 7}deg`);
+        el.style.setProperty('--rx', `${((e.clientX - r.left) / r.width - 0.5) * (wide ? 2 : 4)}deg`);
+        el.style.setProperty('--ry', `${(0.5 - (e.clientY - r.top) / r.height) * (wide ? 2 : 4)}deg`);
     };
 
     const onLeave = () => {
-        const el = ref.current;
-        if (!el) return;
-        el.style.setProperty('--rx', '0deg');
-        el.style.setProperty('--ry', '0deg');
+        ref.current?.style.setProperty('--rx', '0deg');
+        ref.current?.style.setProperty('--ry', '0deg');
     };
-
-    const badgeClass =
-        badgeVariant === 'case-study'
-            ? 'aurora-badge cs'
-            : badgeVariant === 'writing'
-                ? 'aurora-badge writing'
-                : 'aurora-badge';
 
     return (
         <Link
             ref={ref}
             href={href}
-            className="aurora-card aurora-reveal"
+            className={cn('aurora-card', wide ? 'wide' : '', reveal ? 'aurora-reveal' : '')}
             suppressHydrationWarning
             style={style}
             onPointerMove={onMove}
             onPointerLeave={onLeave}
         >
-            {image && (
-                <div className="media">
+            <span className="media">
+                {image && (
                     <ShimmerImage
                         src={image}
                         // Decorative: the title sits directly below, so naming
@@ -82,28 +73,14 @@ const AuroraProjectCard: React.FC<AuroraProjectCardProps> = ({
                         alt=""
                         fill
                         loading="lazy"
-                        sizes="(max-width: 700px) 100vw, (max-width: 1200px) 50vw, 380px"
+                        sizes={wide ? '(max-width: 1240px) 94vw, 1180px' : '(max-width: 1240px) 47vw, 580px'}
                     />
-                </div>
-            )}
-            <div className="top">
-                <span className="num">№ {number}</span>
-                <span className={badgeClass}>{badge}</span>
-            </div>
-            {/* Phones list the cards as rows: just the year and the title. */}
-            {dateLabel && <span className="row-yr">{dateLabel.slice(-4)}</span>}
-            <h3>{title}</h3>
-            {blurb && <p className="blurb">{blurb}</p>}
-            <div className="card-foot">
-                {tags.length > 0 && (
-                    <div className="tags">
-                        {tags.slice(0, 4).map(t => (
-                            <span key={t}>{t}</span>
-                        ))}
-                    </div>
                 )}
-                {dateLabel && <span className="yr">{dateLabel}</span>}
-            </div>
+            </span>
+            <span className="row-yr">{year}</span>
+            <h3>{title}</h3>
+            <span className="arr" aria-hidden="true">→</span>
+            <span className="meta">{[year, ...details].filter(Boolean).join(' · ')}</span>
         </Link>
     );
 };

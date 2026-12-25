@@ -1,15 +1,13 @@
 import {draftMode} from 'next/headers';
 import {notFound, redirect} from 'next/navigation';
-import ShimmerImage from '@/components/ShimmerImage';
-import PageHeader from '@/components/PageHeader';
+import { ArticleText } from '@/components/PageHeader';
 import BannerPhotoCollection from '@/components/BannerPhotoCollection';
 import config from '@/utils/config';
 import {fetchAllCollections, fetchAllCaseStudies, fetchCaseStudy, fetchCollection, fetchCollectionNavigation, fetchRelatedIndex} from '@/utils/contentful';
-import {buildProjectIndex, formatProjectDate, projectNumber} from '@/utils/projectIndex';
+import {buildProjectIndex, entryYear} from '@/utils/projectIndex';
 import {getCollectionSeo} from '@/utils/helpers';
-import {caseStudyItem, findRelated, projectItem} from '@/utils/related';
+import {caseStudyItem, findRelated, normalizeTags, projectItem} from '@/utils/related';
 import RelatedPosts from '@/components/RelatedPosts';
-import BackLink from '@/components/BackLink';
 import { ScrollArea } from '@/components/SideMenu/ScrollArea';
 import { FloatingHeader } from '@/components/ListLayout/FloatingHeader';
 import { getKindeServerSession } from "@kinde-oss/kinde-auth-nextjs/server";
@@ -21,6 +19,9 @@ export const dynamic = 'force-dynamic';
 interface Props {
     params: Promise<{collection: string}>;
 }
+
+/** Which file in Contentful an image is, whatever size or crop was asked for. */
+const assetOf = (url: string) => url.split('/')[4];
 
 const CollectionPage = async (props: Props) => {
     const params = await props.params;
@@ -35,9 +36,9 @@ const CollectionPage = async (props: Props) => {
         await fetchCollectionNavigation(),
         await fetchAllCaseStudies()
     );
-    const number = projectNumber(index, params.collection);
-    // The entry as the index knows it, so the kicker prints the date its card does.
+    // The entry as the index knows it, so it says the same year as its card does.
     const indexEntry = index.find(entry => entry.slug === params.collection);
+    const year = entryYear(indexEntry ?? {date: collection?.date});
 
     if (!collection) {
         const caseStudy = await fetchCaseStudy(params.collection, isDraftModeEnabled);
@@ -63,7 +64,7 @@ const CollectionPage = async (props: Props) => {
             <CaseStudyPage
                 caseStudy={caseStudy}
                 related={<RelatedPosts items={related} from="projects" />}
-                indexNumber={number}
+                year={year}
             />
         );
     }
@@ -84,107 +85,52 @@ const CollectionPage = async (props: Props) => {
         />
     );
 
-    if (collection.coverImage) {
-        return (
-            <ScrollArea useScrollAreaId>
-                <FloatingHeader scrollTitle="Projects" goBackLink="/projects" />
-                <div className="aurora-enter-page">
+    const cover = collection.coverImage?.url;
+    // The cover may be among the photos too. Once is enough.
+    const photos = (collection.photosCollection?.items ?? []).filter(
+        photo => !cover || assetOf(photo.fullSize.url) !== assetOf(cover)
+    );
+    const gallery = photos.length > 0 && (
+        <div className="aurora-entry-photos">
+            <BannerPhotoCollection
+                {...collection}
+                photosCollection={{...collection.photosCollection, items: photos}}
+                key={collection.slug}
+            />
+        </div>
+    );
+
+    return (
+        <ScrollArea useScrollAreaId>
+            {/* Outside the entrance animation: its transform would become the
+                containing block for the header's fixed pill. */}
+            <FloatingHeader scrollTitle="Projects" goBackLink="/projects" />
+            <div className="aurora-main aurora-enter-page">
                 <CaseStudyHeader
                     title={collection.title}
                     titleHighlight={collection.titleHighlight}
                     subtitle={collection.subtitle}
-                    tags={collection.category?.split(',').map(t => t.trim())}
+                    details={[year, ...normalizeTags(collection.category).slice(0, 4)]}
                     metaRole={collection.metaRole}
                     metaTools={collection.metaTools}
                     metaDuration={collection.metaDuration}
                     metaEvent={collection.metaEvent}
-                    coverImage={collection.coverImage.url}
+                    coverImage={cover}
+                    coverImageDescription={collection.coverImage?.description}
                     ctaLabel={collection.ctaLabel}
                     ctaUrl={collection.ctaUrl}
                     secondaryCtaLabel={collection.secondaryCtaLabel}
                     secondaryCtaUrl={collection.secondaryCtaUrl}
                     backHref="/projects"
                     backLabel="All projects"
-                    kindLabel="Project"
-                    indexNumber={number}
-                    dateLabel={formatProjectDate(indexEntry ?? {date: collection.date})}
                 />
-                <div className="min-h-screen pb-24">
-                    <div className="max-w-3xl mx-auto px-6 pb-12">
-                        <PageHeader
-                            description={collection?.showDescription ? collection.description : null}
-                        />
-                    </div>
-                {/* Photo slider below the write-up. The hero shows only the cover, so this stays on mobile too. */}
-                <div className="flex flex-grow px-4 sm:px-8 md:justify-center">
-                    <div className="max-w-6xl mx-auto w-full">
-                        <BannerPhotoCollection {...collection} key={collection.slug} />
-                    </div>
+                {!cover && gallery}
+                <div className="aurora-entry-text">
+                    <ArticleText description={collection.showDescription ? collection.description : null} />
                 </div>
-                </div>
+                {cover && gallery}
                 {relatedProjects}
-                </div>
-
-            </ScrollArea>
-        );
-    }
-
-    const heroPhoto = collection.photosCollection?.items?.[0];
-
-    return (
-        <ScrollArea useScrollAreaId>
-        <FloatingHeader scrollTitle="Projects" goBackLink="/projects"></FloatingHeader>
-
-        {/* Back to the index. Below lg the FloatingHeader pill covers this, so
-            it only shows where that pill is hidden. */}
-        <div className="hidden lg:block max-w-6xl mx-auto w-full px-4 sm:px-8 pt-8">
-            <BackLink href="/projects" label="All projects" />
-        </div>
-
-        {/* Mobile hero — first photo as background with title */}
-        {heroPhoto && (
-            <div className="relative sm:hidden h-[55vw] min-h-[240px] max-h-[380px] overflow-hidden">
-                <ShimmerImage
-                    src={heroPhoto.fullSize.url}
-                    alt={heroPhoto.description || collection.title}
-                    fill
-                    className="object-cover"
-                    priority
-                    blurDataURL={heroPhoto.base64}
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/10" />
-                <div className="absolute inset-0 flex flex-col justify-end p-5">
-                    <h1 suppressHydrationWarning
-                        className="font-serif leading-[0.88] tracking-[-0.04em] text-white"
-                        style={{ fontSize: 'clamp(28px, 8vw, 52px)' }}
-                    >
-                        {collection.title}
-                    </h1>
-                </div>
             </div>
-        )}
-
-        <div className="flex flex-grow py-8 px-4 sm:px-8 md:justify-center">
-            <div className="flex flex-col space-y-8 w-full">
-                <div className="max-w-6xl mx-auto w-full">
-                    {/* Banner Photo Collection — hidden on mobile when hero shown */}
-                    <div className={heroPhoto ? 'hidden sm:block' : ''}>
-                        <BannerPhotoCollection {...collection} key={collection.slug} />
-                    </div>
-
-                    {/* Page Header below banner */}
-                    <div className={params.collection === 'home' ? 'md:hidden' : ''}>
-                        <div className="rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 p-6 sm:p-8">
-                            <PageHeader
-                                {...collection}
-                                description={collection?.showDescription ? collection.description : null}
-                            />
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        {relatedProjects}
         </ScrollArea>
     );
 };

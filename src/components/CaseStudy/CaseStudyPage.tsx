@@ -9,13 +9,14 @@ import { ChartsSection } from './ChartsSection';
 import { MethodologyCards } from './MethodologyCards';
 import { QuoteWall } from './QuoteWall';
 import { ResultsList } from './ResultsList';
+import { entryDate } from '@/utils/projectIndex';
 
 interface CaseStudyPageProps {
     caseStudy: CaseStudy;
     /** Rendered above the colophon. Server-fetched, so it arrives as a node. */
     related?: React.ReactNode;
-    /** Card number this entry carries on /projects, e.g. "007". */
-    indexNumber?: string;
+    /** The year its card on /projects shows. */
+    year?: string;
 }
 
 const TOC_ITEMS = [
@@ -26,21 +27,9 @@ const TOC_ITEMS = [
     { label: 'Impact', section: 5 },
 ];
 
-export const CaseStudyPage = ({ caseStudy, related, indexNumber }: CaseStudyPageProps) => {
-    const filed = caseStudy.sys?.firstPublishedAt
-        ? new Date(caseStudy.sys.firstPublishedAt).toLocaleDateString('en-GB', {
-              day: '2-digit',
-              month: 'short',
-              year: 'numeric',
-          })
-        : null;
-    const revised = caseStudy.sys?.publishedAt
-        ? new Date(caseStudy.sys.publishedAt).toLocaleDateString('en-GB', {
-              day: '2-digit',
-              month: 'short',
-              year: 'numeric',
-          })
-        : null;
+export const CaseStudyPage = ({ caseStudy, related, year }: CaseStudyPageProps) => {
+    const filed = entryDate({ date: caseStudy.sys?.firstPublishedAt });
+    const revised = entryDate({ date: caseStudy.sys?.publishedAt });
 
     return (
         <ScrollArea useScrollAreaId>
@@ -53,32 +42,27 @@ export const CaseStudyPage = ({ caseStudy, related, indexNumber }: CaseStudyPage
                     title={caseStudy.title}
                     titleHighlight={caseStudy.titleHighlight}
                     subtitle={caseStudy.subtitle}
-                    tags={caseStudy.tags}
+                    details={['Case study', year, ...(caseStudy.tags ?? []).filter(tag => tag !== 'Case Study').slice(0, 3)]}
                     metaRole={caseStudy.metaRole}
                     metaTools={caseStudy.metaTools}
                     metaDuration={caseStudy.metaDuration}
                     metaResponses={caseStudy.metaResponses}
                     coverImage={caseStudy.coverImage?.url}
                     coverImageDescription={caseStudy.coverImage?.description}
-                    slug={caseStudy.slug}
                     backHref="/projects"
                     backLabel="All projects"
-                    kindLabel="Case study"
-                    indexNumber={indexNumber}
-                    dateLabel={filed ?? undefined}
+                    wide
                 />
 
                 <div className="max-w-6xl mx-auto">
 
                 {/* Sticky TOC */}
-                <nav className="sticky top-0 z-20 flex items-center overflow-x-auto bg-[var(--aurora-bg)]/90 backdrop-blur-md border-b border-[var(--aurora-line2)] font-mono text-[11px] uppercase tracking-[0.1em]">
+                <nav aria-label="Sections" className="aurora-entry-sections">
                     {TOC_ITEMS.map((item) => (
                         <a
                             key={item.section}
                             href={`#section-${item.section}`}
-                            className="px-4 py-3 border-r border-[var(--aurora-line2)] whitespace-nowrap text-[var(--aurora-muted)] hover:text-[var(--aurora-text)] transition-colors"
                         >
-                            <span className="text-[var(--aurora-peri)] mr-2">§0{item.section}</span>
                             {item.label}
                         </a>
                     ))}

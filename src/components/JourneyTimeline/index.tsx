@@ -21,11 +21,13 @@ const JourneyTimeline = ({ initialItems, total, pageSize }: JourneyTimelineProps
     const [items, setItems] = useState<JourneyEntry[]>(initialItems);
     const [loading, setLoading] = useState(false);
     const [failed, setFailed] = useState(false);
+    // The total can promise more than there is: an empty page is the end too.
+    const [ended, setEnded] = useState(false);
     const sentinel = useRef<HTMLDivElement>(null);
     // Read inside the observer callback, which must not be re-created per item.
     const state = useRef({ count: initialItems.length, loading: false });
 
-    const hasMore = items.length < total;
+    const hasMore = items.length < total && !ended;
 
     const loadMore = useCallback(async () => {
         if (state.current.loading || state.current.count >= total) return;
@@ -40,9 +42,7 @@ const JourneyTimeline = ({ initialItems, total, pageSize }: JourneyTimelineProps
             const next: JourneyEntry[] = Array.isArray(data.items) ? data.items : [];
 
             if (next.length === 0) {
-                // Nothing came back; stop asking rather than spinning forever.
-                state.current.count = total;
-                setItems(current => current.slice(0, current.length));
+                setEnded(true);
             } else {
                 state.current.count += next.length;
                 setItems(current => [...current, ...next]);
@@ -76,7 +76,9 @@ const JourneyTimeline = ({ initialItems, total, pageSize }: JourneyTimelineProps
 
         io.observe(node);
         return () => io.disconnect();
-    }, [hasMore, failed, loadMore]);
+        // Observed afresh after every page: short rows can leave the sentinel in
+        // range, and an observer only reports a change.
+    }, [items.length, hasMore, failed, loadMore]);
 
     return (
         <>
