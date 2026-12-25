@@ -6,6 +6,8 @@ import Image from 'next/image';
 import Button from '@/components/Button';
 import CodeBlock from './codeBlocks';
 import { groupCardGrids, cardGridRenderers } from './cardGrid';
+import { FACTS, giveStructure } from './structure';
+import EntryFacts from '@/components/EntryFacts';
 import { ExternalLinkIcon } from 'lucide-react'
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { getExternalUrl } from '@/utils/helpers';
@@ -70,6 +72,8 @@ const renderOptions = {
   };
 
 
+  const isVideo = (uri?: string) => !!uri && (uri.includes("youtube.com") || uri.includes("youtu.be"));
+
   function contentfulRenderOptions(links: Description['links']) {
     const assetMap = new Map();
     links?.assets?.block.forEach(asset => {
@@ -129,7 +133,7 @@ const renderOptions = {
           }
         },
         [INLINES.HYPERLINK]: (node: Block | Inline) => {
-          if (node.data.uri.includes("youtube.com") || node.data.uri.includes("youtu.be")) {
+          if (isVideo(node.data.uri)) {
             const match = /^.*((youtu.be\/)|(v\/)|(\/u\/\w\/)|(embed\/)|(watch\?))\??v?=?([^#&?]*).*/.exec(node.data.uri);
             const videoId = match && match[7].length === 11 ? match[7] : null;
             return (
@@ -226,6 +230,11 @@ const renderOptions = {
               </div>;
             }
 
+            // Nor can a <p> hold the player a video link turns into.
+            if (node.content?.some(content => isVideo((content as unknown as Inline).data?.uri))) {
+              return <div className="mb-4">{children}</div>;
+            }
+
             return <p className="mb-4">{children}</p>;
           }
 
@@ -244,6 +253,33 @@ const renderOptions = {
       day: '2-digit',
     };
     return dateObject.toLocaleDateString('en-US', options);
+};
+
+interface ArticleTextProps {
+    description?: Description | string | null;
+}
+
+/** The text of an article, a project or a case study. */
+export const ArticleText: React.FC<ArticleTextProps> = ({ description }) => {
+    if (!description) return null;
+    if (typeof description === 'string') return <div className="aurora-prose"><p>{description}</p></div>;
+    if (!description.json) return null;
+
+    const options = contentfulRenderOptions(description.links);
+    return (
+        <div className="aurora-prose">
+            {documentToReactComponents(giveStructure(groupCardGrids(description.json)), {
+                ...options,
+                renderNode: {
+                    ...options.renderNode,
+                    [FACTS]: (node: any) => <EntryFacts facts={node.data.facts} />,
+                    [BLOCKS.UL_LIST]: (_node: any, children: React.ReactNode) => <ul>{children}</ul>,
+                    [BLOCKS.OL_LIST]: (node: any, children: React.ReactNode) => <ol start={node.data?.start}>{children}</ol>,
+                    [BLOCKS.LIST_ITEM]: (_node: any, children: React.ReactNode) => <li>{children}</li>,
+                },
+            })}
+        </div>
+    );
 };
 
 const PageHeader: React.FC<Props> = ({

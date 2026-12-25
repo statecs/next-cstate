@@ -3,6 +3,7 @@
 import { memo, ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { LayoutList } from 'lucide-react';
+import { OPEN_INDEX } from '@/components/AuroraIndex';
 
 interface FloatingHeaderProps {
   scrollTitle?: string;
@@ -26,8 +27,13 @@ export const FloatingHeader = memo<FloatingHeaderProps>(({ scrollTitle, title, c
     <header className="aurora-subnav lg:hidden">
       <button
         type="button"
-        onClick={() => window.dispatchEvent(new Event('toggleMobileMenu'))}
-        aria-label={`Open ${label}`}
+        // A keyboard click has no count. After one, the focus frame is wanted.
+        onClick={e => {
+          e.currentTarget.toggleAttribute('data-tapped', e.detail > 0);
+          window.dispatchEvent(new Event(OPEN_INDEX));
+        }}
+        onKeyDown={e => e.currentTarget.removeAttribute('data-tapped')}
+        aria-haspopup="dialog"
         className="aurora-subnav-pill"
       >
         <LayoutList size={16} />

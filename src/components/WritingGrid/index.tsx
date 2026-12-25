@@ -1,207 +1,166 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import Image from 'next/image';
 import Link from 'next/link';
 import ShimmerImage from '@/components/ShimmerImage';
+import TagFilter, { hasTag, tagsOf, topTags } from '@/components/TagFilter';
 import { useIsMobile } from '@/hooks/useIsMobile';
-import { cn } from '@/utils/helpers';
-import NewBadge from '@/components/PhotoCollection/New';
-import { isCollectionNew } from '@/utils/helpers';
-import { formatProjectDate } from '@/utils/projectIndex';
+import { useMotionAllowed } from '@/hooks/useMotionAllowed';
+import { morph } from '@/utils/morph';
+import { cn, isCollectionNew } from '@/utils/helpers';
+import { entrySlug, entryYear } from '@/utils/projectIndex';
 
 interface WritingGridProps {
-  posts: Post[];
+    posts: Post[];
+    /** The opening words of the newest article. */
+    intro?: string;
 }
 
 /**
- * Categories arrive as one comma-separated string per post, and a few carry
- * stray whitespace ("AI " vs "AI"), which would otherwise show up as two
- * separate tags. Splitting in one place keeps the chips and the filter match
- * in agreement.
+ * The newest article with its picture, then the rest as a list by year. With a
+ * mouse, the picture of the row pointed at floats along beside the pointer and
+ * rolls on to the next one. Phones list every article as a plain row.
  */
-const postCategories = (post: Post): string[] =>
-  post.category?.split(',').map(c => c.trim()).filter(Boolean) || [];
+const WritingGrid: React.FC<WritingGridProps> = ({ posts, intro }) => {
+    const [tag, setTag] = useState<string | null>(null);
+    // The row pointed at. The pictures load when the pointer first gets to the list.
+    const [peek, setPeek] = useState<{ row: number; on: boolean } | null>(null);
+    const float = useRef<HTMLDivElement>(null);
+    const lastX = useRef(0);
+    const settle = useRef(0);
+    const live = useMotionAllowed('(hover: hover) and (min-width: 1024px)');
 
-const WritingGrid: React.FC<WritingGridProps> = ({ posts }) => {
-  const [activeFilter, setActiveFilter] = useState<string | null>(null);
-  const [expandedTags, setExpandedTags] = useState<{ [key: string]: boolean }>({});
+    const tags = useMemo(() => topTags(posts), [posts]);
 
-  // Derived, not effect state: an effect would leave the tag row empty in the
-  // server-rendered HTML and pop it in after hydration. Ordered by how many
-  // posts carry each tag, so the useful ones come first in a row that scrolls.
-  const categories = useMemo(() => {
-    const freq: Record<string, number> = {};
-    posts.forEach(post => {
-      postCategories(post).forEach(tag => {
-        freq[tag] = (freq[tag] || 0) + 1;
-      });
-    });
-    return Object.entries(freq)
-      .sort((a, b) => b[1] - a[1])
-      .map(([tag]) => tag);
-  }, [posts]);
+    // Phones hide the filter, so it does not apply there: one set before turning
+    // the phone upright would be stuck on.
+    const phone = useIsMobile(641);
+    const shown = useMemo(
+        () => (phone || !tag ? posts : posts.filter(post => hasTag(post, tag))),
+        [posts, tag, phone]
+    );
 
-  const toggleFilter = (filter: string) =>
-    setActiveFilter(prev => (prev === filter ? null : filter));
+    const [lead, ...rest] = shown;
+    const years = useMemo(() => {
+        const groups = new Map<string, { post: Post; row: number }[]>();
+        shown.slice(1).forEach((post, row) => {
+            const year = entryYear(post) ?? '';
+            groups.set(year, [...(groups.get(year) ?? []), { post, row }]);
+        });
+        return Array.from(groups);
+    }, [shown]);
 
-  // Phones hide the filter, so it does not apply there: one set before turning
-  // the phone upright would be stuck on.
-  const phone = useIsMobile(641);
+    /** Keeps the picture beside the pointer, leaning the way it moves. */
+    const follow = (e: React.PointerEvent) => {
+        const el = float.current;
+        if (!el || e.pointerType !== 'mouse') return;
+        const right = e.clientX + 340 < window.innerWidth;
+        const lean = Math.max(-9, Math.min(9, (e.clientX - lastX.current) * 0.6));
+        lastX.current = e.clientX;
+        // Clear of the bar at the top and the edge at the bottom.
+        const y = Math.max(96, Math.min(window.innerHeight - 216, e.clientY - 100));
+        const place = `translate(${e.clientX + (right ? 28 : -328)}px, ${y}px)`;
+        el.style.transform = `${place} rotate(${lean}deg)`;
+        window.clearTimeout(settle.current);
+        settle.current = window.setTimeout(() => (el.style.transform = place), 90);
+    };
 
-  const filteredPosts = useMemo(() => posts.filter(post => {
-    if (phone || !activeFilter) return true;
-    return postCategories(post).includes(activeFilter);
-  }), [posts, activeFilter, phone]);
+    const leave = () => setPeek(p => p && { ...p, on: false });
 
-  return (
-    <div className="w-full pb-[clamp(60px,10vh,120px)]">
-      {categories.length > 0 && (
-        <div className="aurora-filters">
-          <div role="group" aria-label="Filter by tag" className="aurora-filters-group">
-            <button
-              type="button"
-              onClick={() => setActiveFilter(null)}
-              aria-pressed={activeFilter === null}
-            >
-              Any tag
-            </button>
-            {categories.map(category => (
-              <button
-                key={category}
-                type="button"
-                onClick={() => toggleFilter(category)}
-                aria-pressed={activeFilter === category}
-              >
-                {category}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+    if (!lead) return <p className="py-16 text-[var(--aurora-muted)]">Nothing here yet.</p>;
 
-      {/* Grid; on phones a list of rows with just the year and the title */}
-      <div className="aurora-posts grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-        {filteredPosts.map((post) => (
-          <div key={post.slug} className="aurora-post group">
-            <Link
-              href={`/writing${post.url}`}
-              className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-lav)] focus-visible:ring-offset-2"
-            >
-              <span className="row-yr">{formatProjectDate(post)?.slice(-4)}</span>
-              <div className="aurora-post-media relative overflow-hidden bg-[var(--aurora-bg2)] aspect-square shadow-sm hover:shadow-md transition-shadow duration-300">
-                {post.image ? (
-                  <ShimmerImage
-                    src={post.image}
-                    alt={post.title}
-                    fill
-                    loading="lazy"
-                    className="object-cover group-hover:scale-105"
-                    sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 20vw"
-                  />
-                ) : (
-                  <div className="flex items-center justify-center h-full text-[var(--aurora-faint)]">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.08em]">No Image</span>
-                  </div>
-                )}
-
-                {/* Overlay gradient */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-
-                {/* New badge */}
-                {isCollectionNew(post.date) && (
-                  <div className="absolute top-3 right-3 z-10">
-                    <NewBadge />
-                  </div>
-                )}
-
-                {/* Title overlay */}
-                <div className="absolute inset-x-0 bottom-0 p-4 transform translate-y-2 group-hover:translate-y-0 transition-transform duration-300">
-                  <h3 className="text-white font-serif text-lg sm:text-xl line-clamp-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300 leading-tight">
+    const row = (post: Post, extra?: { lead?: boolean; row?: number }) => (
+        <Link
+            href={`/writing/${entrySlug(post)}`}
+            onPointerEnter={e => {
+                if (!live || extra?.row === undefined || e.pointerType !== 'mouse') return;
+                setPeek({ row: extra.row, on: true });
+            }}
+        >
+            <span className="row-yr">{entryYear(post)}</span>
+            {post.image && (
+                <span className="aurora-post-media">
+                    <ShimmerImage
+                        src={post.image}
+                        // Decorative: the title is right beside it.
+                        alt=""
+                        fill
+                        loading={extra?.lead ? 'eager' : 'lazy'}
+                        sizes={extra?.lead ? '(max-width: 1240px) 56vw, 660px' : '120px'}
+                    />
+                </span>
+            )}
+            <span className="aurora-post-text">
+                {/* suppressHydrationWarning: "New" wears off with time, and the page is cached for a day. */}
+                <h3 suppressHydrationWarning>
                     {post.title}
-                  </h3>
-                  {post.description && (
-                    <p className="text-white/70 text-sm mt-2 line-clamp-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300 delay-75 font-light leading-relaxed">
-                      {post.description}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Title below image */}
-              <div className="aurora-post-text mt-4 px-1">
-                <h3 className="text-[var(--aurora-text)] font-serif text-lg sm:text-xl line-clamp-2 group-hover:text-[var(--aurora-lav)] transition-colors duration-200 leading-snug">
-                  {post.title}
+                    {isCollectionNew(post.date) && <small>New</small>}
                 </h3>
-                {post.category && (() => {
-                  const tags = postCategories(post);
-                  const postKey = post.slug;
-                  const showAllTags = expandedTags[postKey] || false;
-                  const visibleTags = showAllTags ? tags : tags.slice(0, 2);
-                  const hasMoreTags = tags.length > 2;
+                {extra?.lead && intro && post === posts[0] && <span className="aurora-post-intro">{intro}</span>}
+                <span className="aurora-post-tags">
+                    {[extra?.lead ? entryYear(post) : '', ...tagsOf(post).slice(0, extra?.lead ? 3 : 2)]
+                        .filter(Boolean)
+                        .join(' · ')}
+                </span>
+            </span>
+        </Link>
+    );
 
-                  return (
-                    <div className="aurora-post-tags mt-3">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {visibleTags.map((tag, index) => (
-                          <button
-                            key={index}
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              toggleFilter(tag);
-                            }}
-                            className={cn(
-                              "px-[9px] py-[4px] text-[0.72rem] rounded-md transition-colors duration-150 cursor-pointer",
-                              activeFilter === tag
-                                ? "bg-[var(--aurora-text)] text-[var(--aurora-bg)]"
-                                : "bg-white/[0.04] text-[var(--aurora-faint)] hover:text-[var(--aurora-text)]"
-                            )}
-                          >
-                            {tag}
-                          </button>
-                        ))}
-                        {hasMoreTags && (
-                          <button
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              setExpandedTags(prev => ({
-                                ...prev,
-                                [postKey]: !showAllTags
-                              }));
-                            }}
-                            className="aurora-mono hover:text-[var(--aurora-text)] transition-colors duration-150"
-                          >
-                            {showAllTags ? '−' : `+${tags.length - 2}`}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })()}
-              </div>
-            </Link>
-          </div>
-        ))}
-      </div>
+    const named = (post: Post) => ({ viewTransitionName: `entry-${entrySlug(post)}` }) as React.CSSProperties;
 
-      {filteredPosts.length === 0 && (
-        <div className="py-16">
-          <p className="aurora-mono">
-            {activeFilter ? `No posts found for "${activeFilter}"` : 'No posts available'}
-          </p>
-          {activeFilter && (
-            <button
-              onClick={() => setActiveFilter(null)}
-              className="mt-3 aurora-mono hover:text-[var(--aurora-text)] transition-colors duration-150"
-            >
-              Clear filter
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  );
+    return (
+        <>
+            <TagFilter
+                tags={tags}
+                active={tag}
+                onPick={next => morph(() => setTag(next))}
+                count={shown.length}
+            />
+
+            <div className="aurora-posts">
+                <div className="aurora-post lead" style={named(lead)}>
+                    {row(lead, { lead: true })}
+                </div>
+
+                <div className="aurora-years" onPointerMove={follow} onPointerLeave={leave}>
+                    {years.map(([year, entries]) => (
+                        <section key={year} className="aurora-year" aria-label={year}>
+                            <h2 style={{ viewTransitionName: `year-${year || 'none'}` } as React.CSSProperties}>{year}</h2>
+                            <ul>
+                                {entries.map(({ post, row: at }) => (
+                                    <li key={entrySlug(post)} className="aurora-post" style={named(post)}>
+                                        {row(post, { row: at })}
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    ))}
+                </div>
+            </div>
+
+            {/* On <body>, as the page's own entrance would otherwise hold it in place. */}
+            {peek &&
+                live &&
+                createPortal(
+                    <div ref={float} className={cn('aurora-peek', peek.on ? 'on' : '')} aria-hidden="true">
+                        <div className="in">
+                            <div className="reel" style={{ '--at': peek.row } as React.CSSProperties}>
+                                {rest.map(post => (
+                                    <span key={entrySlug(post)}>
+                                        {post.image && (
+                                            <Image src={post.image} alt="" width={600} height={400} sizes="300px" loading="eager" />
+                                        )}
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+                    </div>,
+                    document.body
+                )}
+        </>
+    );
 };
 
 export default WritingGrid;

@@ -129,7 +129,8 @@ const hrefFor = (item: RelatedItem) => (isWriting(item) ? `/writing/${item.slug}
 
 const EXCERPT = 150;
 
-const excerptOf = (item: RelatedItem): string | undefined => {
+/** A line or two to show under a title. It quotes the text: not for entries the reader may not open. */
+export const excerptOf = (item: RelatedItem): string | undefined => {
     const text = (item.subtitle || item.preview || '').replace(/\s+/g, ' ').trim();
     if (text.length <= EXCERPT) return text || undefined;
     return `${text.slice(0, EXCERPT).replace(/[\s,.;:–-]+\S*$/, '')}…`;

@@ -14,6 +14,7 @@ import { useAuthStatus } from '@/contexts/AuthContext';
 import { LogoutLink } from '@kinde-oss/kinde-auth-nextjs/components';
 import { ChevronDown, LayoutDashboard, LogOut, UserCircle } from 'lucide-react';
 import AdminRefresh from '@/components/AdminRefresh';
+import AuroraMenu from '@/components/AuroraMenu';
 
 const LINKS: { href: string; label: string }[] = [
     { href: '/home', label: 'Home' },
@@ -84,8 +85,6 @@ const AuroraNav: React.FC = () => {
         document.dispatchEvent(new CustomEvent('cs:theme'));
     };
 
-    const activeIndex = LINKS.findIndex(link => isActive(link.href));
-
     const userName = user ? `${user.given_name} ${user.family_name}` : 'Christopher State';
     const userEmail = user?.email || '';
 
@@ -108,14 +107,7 @@ const AuroraNav: React.FC = () => {
                 </span>
             </Link>
 
-            {/* On phones this is a floating menu at the bottom of the screen, and
-                the marker springs to the current page. */}
-            <nav
-                aria-label="Primary"
-                className="aurora-nav-links"
-                style={{ '--at': Math.max(activeIndex, 0) } as React.CSSProperties}
-            >
-                <i className={activeIndex < 0 ? 'aurora-nav-marker off' : 'aurora-nav-marker'} aria-hidden="true" />
+            <nav aria-label="Primary" className="aurora-nav-links">
                 {LINKS.map(link => (
                     <Link
                         key={link.href}
@@ -224,6 +216,17 @@ const AuroraNav: React.FC = () => {
                     </div>
                 )}
             </div>
+
+            {/* On phones, in place of the links and tools above. */}
+            <AuroraMenu
+                links={LINKS}
+                isActive={isActive}
+                isLight={isLight}
+                onToggleTheme={toggleTheme}
+                motionOff={motionOff}
+                onToggleMotion={toggleMotion}
+                isAuthenticated={isAuthenticated}
+            />
         </header>
     );
 };

@@ -98,7 +98,7 @@ const RootLayout = async ({ children }: { children: React.ReactNode }) => {
                     DOM — which restarts every entrance animation mid-flight. */}
                 <script
                     dangerouslySetInnerHTML={{
-                        __html: `(function(){try{var d=document.documentElement;if(localStorage.getItem('cs-theme')==='light')d.classList.add('light');if(localStorage.getItem('cs-motion-off')==='1')d.classList.add('noanim');if(/^\\/(home|writing|projects)?(\\/|$)/.test(location.pathname))d.classList.add('reading')}catch(e){}})()`
+                        __html: `(function(){try{var d=document.documentElement;if(localStorage.getItem('cs-theme')==='light')d.classList.add('light');if(localStorage.getItem('cs-motion-off')==='1')d.classList.add('noanim');if(localStorage.getItem('listMenuManualState')==='expanded')d.classList.add('rail-open');if(/^\\/(home|writing|projects)?(\\/|$)/.test(location.pathname))d.classList.add('reading')}catch(e){}})()`
                     }}
                 />
             </head>

@@ -1,10 +1,8 @@
 import { PRODUCT_LINKS } from '@/utils/constants';
 
 /**
- * One ordering for the projects index, shared by the index page and the detail
- * pages. The cards are numbered by position in this list, and a detail page
- * prints its own number in the kicker — they have to agree, so both read the
- * list from here rather than each sorting its own copy.
+ * One ordering for the projects index, shared by the index page and the lists
+ * beside and over the detail pages, so they agree.
  */
 
 /**
@@ -37,10 +35,14 @@ const APP_PROJECT_SLUGS = new Set(
     PRODUCT_LINKS.map(app => app.projectSlug).filter((slug): slug is string => !!slug)
 );
 
-/** Contentful gives collections and case studies separately; this is the merge. */
+/**
+ * Contentful gives collections and case studies separately; this is the merge.
+ * `withApps` keeps the app projects in, for a list that stands on its own.
+ */
 export const buildProjectIndex = (
     links: Link[],
-    caseStudies: CaseStudy[] | null
+    caseStudies: CaseStudy[] | null,
+    { withApps = false } = {}
 ): Post[] => {
     const navProjects: Post[] = (links || []).map(link => ({
         url: link.url,
@@ -71,29 +73,27 @@ export const buildProjectIndex = (
     // nav copy wins, since that is the one carrying the curated url.
     const seen = new Set(navProjects.map(p => p.slug));
     return [...navProjects, ...caseStudyPosts.filter(p => !seen.has(p.slug))]
-        .filter(p => !APP_PROJECT_SLUGS.has(p.slug))
+        .filter(p => withApps || !APP_PROJECT_SLUGS.has(p.slug))
         .sort(byNewest);
 };
 
-/** Card number for an entry, e.g. "007". Undefined if it is not in the index. */
-export const projectNumber = (index: Post[], slug: string): string | undefined => {
-    const position = index.findIndex(entry => entry.slug === slug);
-    return position === -1 ? undefined : String(position + 1).padStart(3, '0');
+/**
+ * The year an entry is shown by, read off the date as written: turning it into a
+ * Date first could move it across New Year between the server and the reader.
+ */
+export const entryYear = (entry: {published?: string; date?: string}): string | undefined =>
+    dateOf(entry)?.match(/^\d{4}/)?.[0];
+
+const MONTHS = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+/** "July 18, 2026", read off the date as written for the same reason. */
+export const entryDate = (entry: {published?: string; date?: string}): string | undefined => {
+    const [, year, month, day] = dateOf(entry)?.match(/^(\d{4})-(\d{2})-(\d{2})/) ?? [];
+    return year && `${MONTHS[Number(month) - 1]} ${Number(day)}, ${year}`;
 };
 
-/**
- * Day-level date, in the compact form the mono type calls for. Entries missing
- * both dates, or carrying the literal 'Not specified', get nothing rather than
- * an "Invalid Date".
- */
-export const formatProjectDate = (entry: {published?: string; date?: string}): string | undefined => {
-    const raw = dateOf(entry);
-    if (!raw) return undefined;
-    const parsed = new Date(raw);
-    if (Number.isNaN(parsed.getTime())) return undefined;
-    return parsed.toLocaleDateString('en-GB', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-    });
-};
+/** The last part of an entry's address. Some lists carry it with a slash in front. */
+export const entrySlug = (entry: {slug: string}): string => entry.slug.replace(/^\//, '');

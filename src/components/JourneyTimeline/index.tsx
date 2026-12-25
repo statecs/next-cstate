@@ -76,7 +76,9 @@ const JourneyTimeline = ({ initialItems, total, pageSize }: JourneyTimelineProps
 
         io.observe(node);
         return () => io.disconnect();
-    }, [hasMore, failed, loadMore]);
+        // Observed afresh after every page: short rows can leave the sentinel in
+        // range, and an observer only reports a change.
+    }, [items.length, hasMore, failed, loadMore]);
 
     return (
         <>

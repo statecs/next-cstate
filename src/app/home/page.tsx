@@ -47,29 +47,6 @@ const HomePage = async () => {
                     <p className="aurora-lede">
                         Building accessible products from concept to code.
                     </p>
-                    {/* Phones only, where the page reads as a CV. */}
-                    <dl className="aurora-cv-facts">
-                        <div>
-                            <dt>Role</dt>
-                            <dd>Design Engineer</dd>
-                        </div>
-                        <div>
-                            <dt>Based</dt>
-                            <dd>Stockholm, Sweden</dd>
-                        </div>
-                        <div>
-                            <dt>Email</dt>
-                            <dd><a href="mailto:hej@cstate.se">hej@cstate.se</a></dd>
-                        </div>
-                        <div>
-                            <dt>Links</dt>
-                            <dd>
-                                {SOCIAL_LINKS.map(s => (
-                                    <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer">{s.label}</a>
-                                ))}
-                            </dd>
-                        </div>
-                    </dl>
                     <div className="aurora-cta-row">
                         <Link href="/projects" className="aurora-btn primary" data-magnetic>
                             View my work <span className="arr" aria-hidden="true">→</span>
@@ -112,6 +89,29 @@ const HomePage = async () => {
                                     </p>
                                 </>
                             )}
+                            {/* Phones only, where the page reads as a CV: who first, then the facts. */}
+                            <dl className="aurora-cv-facts">
+                                <div>
+                                    <dt>Role</dt>
+                                    <dd>Design Engineer &amp; UX Designer</dd>
+                                </div>
+                                <div>
+                                    <dt>Based</dt>
+                                    <dd>Stockholm, Sweden</dd>
+                                </div>
+                                <div>
+                                    <dt>Email</dt>
+                                    <dd><a href="mailto:hej@cstate.se">hej@cstate.se</a></dd>
+                                </div>
+                                <div>
+                                    <dt>Links</dt>
+                                    <dd>
+                                        {SOCIAL_LINKS.map(s => (
+                                            <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer">{s.label}</a>
+                                        ))}
+                                    </dd>
+                                </div>
+                            </dl>
                             {/* Tablets only: wider screens show these under the skills card, phones in the CV facts. */}
                             <AuroraSocialIcons className="aurora-bio-social" />
                         </div>

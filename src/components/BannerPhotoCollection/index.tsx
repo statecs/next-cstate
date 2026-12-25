@@ -24,6 +24,11 @@ const BannerPhotoCollection: React.FC<Props> = ({ photosCollection, slug }) => {
   const currentPhoto = photos[currentImageIndex];
   const hasMultipleImages = photos.length > 1;
 
+  // The frame takes the first picture's own shape, so a wide drawing isn't cut at
+  // the sides. Only very tall or very wide ones are cropped.
+  const { width, height } = photos[0].fullSize;
+  const ratio = width && height ? Math.min(2.6, Math.max(1.4, width / height)) : 16 / 9;
+
   const nextImage = () => {
     setCurrentImageIndex((prev) => (prev + 1) % photos.length);
   };
@@ -37,9 +42,12 @@ const BannerPhotoCollection: React.FC<Props> = ({ photosCollection, slug }) => {
   };
 
   return (
-    <div className="relative w-full mb-8 animate-fadeIn animate-duration-1000">
+    <div className="relative w-full">
       {/* Main Banner Image */}
-      <div className="relative w-full h-[300px] sm:h-[400px] lg:h-[500px] rounded-none overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-300 group">
+      <div
+        className="relative w-full rounded-2xl sm:rounded-[20px] overflow-hidden group"
+        style={{ aspectRatio: ratio }}
+      >
         {isWriting ? (
           <div className="block w-full h-full">
             <ShimmerImage
@@ -79,9 +87,9 @@ const BannerPhotoCollection: React.FC<Props> = ({ photosCollection, slug }) => {
             {/* Image Title Overlay */}
             {currentPhoto.title && (
               <div className="absolute inset-x-0 bottom-0 p-6 transform translate-y-2 group-hover:translate-y-0 transition-transform duration-300">
-                <h3 className="text-white font-semibold text-lg sm:text-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 leading-tight drop-shadow-lg">
+                <span className="text-white font-semibold text-lg sm:text-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 leading-tight drop-shadow-lg">
                   {currentPhoto.title}
-                </h3>
+                </span>
               </div>
             )}
           </Link>
@@ -92,7 +100,7 @@ const BannerPhotoCollection: React.FC<Props> = ({ photosCollection, slug }) => {
           <>
             <button
               onClick={prevImage}
-              className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-none flex items-center justify-center sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-300 hover:bg-white dark:hover:bg-gray-700 shadow-lg"
+              className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-full flex items-center justify-center sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-300 hover:bg-white dark:hover:bg-gray-700 shadow-lg"
               aria-label="Previous image"
             >
               <ChevronLeft size={20} className="text-gray-800 dark:text-gray-200" />
@@ -100,7 +108,7 @@ const BannerPhotoCollection: React.FC<Props> = ({ photosCollection, slug }) => {
             
             <button
               onClick={nextImage}
-              className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-none flex items-center justify-center sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-300 hover:bg-white dark:hover:bg-gray-700 shadow-lg"
+              className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-full flex items-center justify-center sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-300 hover:bg-white dark:hover:bg-gray-700 shadow-lg"
               aria-label="Next image"
             >
               <ChevronRight size={20} className="text-gray-800 dark:text-gray-200" />
@@ -143,7 +151,7 @@ const BannerPhotoCollection: React.FC<Props> = ({ photosCollection, slug }) => {
               key={index}
               onClick={() => goToImage(index)}
               className={clsx(
-                "relative flex-shrink-0 w-20 h-16 sm:w-24 sm:h-20 rounded-none overflow-hidden transition-all duration-300 hover:scale-105",
+                "relative flex-shrink-0 w-20 h-16 sm:w-24 sm:h-20 rounded-[10px] overflow-hidden transition-all duration-300 hover:scale-105",
                 index === currentImageIndex
                   ? "ring-2 ring-black dark:ring-white shadow-lg"
                   : "opacity-70 hover:opacity-100"

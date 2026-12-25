@@ -1,14 +1,14 @@
 import React from 'react';
-import { Suspense } from 'react'
 import config from '@/utils/config';
 import {fetchEditorialPage} from '@/utils/contentful';
-import { CardGridSkeleton } from '@/components/Skeletons';
 import WritingGrid from '@/components/WritingGrid';
 import {getEditorialSeo, withDescription} from '@/utils/helpers';
-import {fetchWritingNavigation} from '@/utils/contentful';
+import {fetchRelatedIndex, fetchWritingNavigation} from '@/utils/contentful';
+import {excerptOf} from '@/utils/related';
+import {entrySlug} from '@/utils/projectIndex';
 
 const WritingPage = async () => {
-  const links = await fetchWritingNavigation();
+  const [links, index] = await Promise.all([fetchWritingNavigation(), fetchRelatedIndex()]);
 
   const posts: Post[] = links.map((link) => ({
     url: link.url,
@@ -23,19 +23,21 @@ const WritingPage = async () => {
     published: link.published || 'Not specified',
   }));
 
+  // Opening words only where anyone may read the article.
+  const newest = index.find(item =>
+    item.kind === 'writing' && posts[0] && item.slug === entrySlug(posts[0]) && item.isPublic === true && !item.membersOnly
+  );
+
   return (
     <div className="aurora-main aurora-cv aurora-page-shell aurora-enter-page">
       <div className="aurora-wrap">
         <div className="aurora-page-head">
-          <p className="aurora-mono">§ 01 — Index of writing</p>
           <h1>
             Writing &amp; <em>ideas.</em>
           </h1>
         </div>
 
-        <Suspense fallback={<CardGridSkeleton />}>
-          <WritingGrid posts={posts} />
-        </Suspense>
+        <WritingGrid posts={posts} intro={newest && excerptOf(newest)} />
       </div>
     </div>
   );
