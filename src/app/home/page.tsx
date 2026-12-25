@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { documentToReactComponents } from '@contentful/rich-text-react-renderer';
 import config from '@/utils/config';
+import { SOCIAL_LINKS } from '@/utils/constants';
 import { fetchAllJourneys, fetchEditorialPage } from '@/utils/contentful';
 import { getEditorialSeo, withDescription } from '@/utils/helpers';
 import { JOURNEY_PAGE_SIZE, orderJourneys } from '@/utils/journey';
@@ -8,30 +9,13 @@ import JourneyTimeline from '@/components/JourneyTimeline';
 import LazyComboBox from '@/components/LazyComboBox';
 import AuroraAskCta from '@/components/AuroraAskCta';
 import AuroraVoiceCta from '@/components/AuroraVoiceCta';
-import AuroraHeroFX from '@/components/AuroraHeroFX';
+import AuroraTitle from '@/components/AuroraTitle';
 import AuroraHeroHud from '@/components/AuroraHeroHud';
 import AuroraSocialIcons from '@/components/AuroraSocialIcons';
 import AuroraScrollCue from '@/components/AuroraScrollCue';
+import AuroraSkillPile from '@/components/AuroraSkillPile';
 
 const SKILLS = ['UX Research', 'Accessibility', 'Prompt Engineering', 'Design Systems', 'Front-end', 'Prototyping'];
-
-/* Per-character stagger for the hero title reveal (rendered server-side). */
-const titleChars = (text: string, startMs: number, stepMs = 45) => {
-    let visible = 0;
-    return text.split('').map((c, i) =>
-        c === ' ' ? (
-            ' '
-        ) : (
-            <span
-                key={i}
-                className="ch"
-                style={{ '--ch-delay': `${startMs + visible++ * stepMs}ms` } as React.CSSProperties}
-            >
-                {c}
-            </span>
-        )
-    );
-};
 
 /**
  * Only the first page of the journey is sent with the document; JourneyTimeline
@@ -55,20 +39,37 @@ const HomePage = async () => {
                 : null;
 
     return (
-        <div className="aurora-main aurora-enter-page">
+        <div className="aurora-main aurora-cv aurora-home aurora-enter-page">
             {/* HERO */}
             <section className="aurora-hero" aria-label="Home">
-                <AuroraHeroFX />
                 <div className="aurora-hero-inner">
-                    <h1 className="aurora-title" aria-label="Hi, I'm Christopher.">
-                        <span aria-hidden="true">
-                            {titleChars("Hi, I'm", 150)}<br />
-                            <em>Christopher.</em>
-                        </span>
-                    </h1>
+                    <AuroraTitle greeting="Hi, I'm" name="Christopher." />
                     <p className="aurora-lede">
                         Building accessible products from concept to code.
                     </p>
+                    {/* Phones only, where the page reads as a CV. */}
+                    <dl className="aurora-cv-facts">
+                        <div>
+                            <dt>Role</dt>
+                            <dd>Design Engineer</dd>
+                        </div>
+                        <div>
+                            <dt>Based</dt>
+                            <dd>Stockholm, Sweden</dd>
+                        </div>
+                        <div>
+                            <dt>Email</dt>
+                            <dd><a href="mailto:hej@cstate.se">hej@cstate.se</a></dd>
+                        </div>
+                        <div>
+                            <dt>Links</dt>
+                            <dd>
+                                {SOCIAL_LINKS.map(s => (
+                                    <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer">{s.label}</a>
+                                ))}
+                            </dd>
+                        </div>
+                    </dl>
                     <div className="aurora-cta-row">
                         <Link href="/projects" className="aurora-btn primary" data-magnetic>
                             View my work <span className="arr" aria-hidden="true">→</span>
@@ -92,7 +93,7 @@ const HomePage = async () => {
                     </div>
 
                     <div className="aurora-about-grid">
-                        <div className="aurora-bio aurora-reveal">
+                        <div className="aurora-bio aurora-reveal" suppressHydrationWarning>
                             <p className="aurora-bio-lead">
                                 A Design Engineer at the seam of <em>design &amp; code.</em>
                             </p>
@@ -111,18 +112,13 @@ const HomePage = async () => {
                                     </p>
                                 </>
                             )}
-                            {/* Wider screens show these under the skills card. */}
+                            {/* Tablets only: wider screens show these under the skills card, phones in the CV facts. */}
                             <AuroraSocialIcons className="aurora-bio-social" />
                         </div>
 
-                        <div className="aurora-side aurora-reveal">
+                        <div className="aurora-side aurora-reveal" suppressHydrationWarning>
                             <aside className="aurora-side-card">
-                                <h3>Top skills</h3>
-                                <div className="aurora-chips">
-                                    {SKILLS.map(skill => (
-                                        <span key={skill} className="aurora-chip">{skill}</span>
-                                    ))}
-                                </div>
+                                <AuroraSkillPile title="Top skills" items={SKILLS} />
                                 <div className="aurora-loc">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
                                         <path d="M12 21s-7-5.2-7-11a7 7 0 0 1 14 0c0 5.8-7 11-7 11Z" />
@@ -159,7 +155,7 @@ const HomePage = async () => {
             {/* AMA */}
             <section className="aurora-block" id="ama" aria-label="Ask me anything">
                 <div className="aurora-wrap">
-                    <div className="aurora-ama aurora-reveal">
+                    <div className="aurora-ama aurora-reveal" suppressHydrationWarning>
                         <span className="aurora-pill">
                             <span className="dot" aria-hidden="true" />
                             <span>AI Assistant</span>

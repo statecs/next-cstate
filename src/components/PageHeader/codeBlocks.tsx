@@ -56,7 +56,9 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ text, language = '' }) => {
 
   return (
     <div className="relative group my-4 w-full max-w-[90vw] sm:max-w-[85vw] md:max-w-[80vw] lg:max-w-[1000px] mx-auto">
-      <pre 
+      {/* Prism adds its classes and a tabindex on load, before React gets here. */}
+      <pre
+        suppressHydrationWarning
         className={`bg-zinc-950 dark:bg-zinc-900 rounded-lg p-4 overflow-x-auto ${
           !isExpanded && shouldShowExpand ? 'max-h-[300px]' : ''
         }`}
@@ -78,7 +80,8 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ text, language = '' }) => {
             )}
           </button>
         </div>
-        <code 
+        <code
+          suppressHydrationWarning
           className={`language-${detectLanguage(text)} text-sm sm:text-base whitespace-pre-wrap break-words`}
           dangerouslySetInnerHTML={{ 
             __html: formatCode(text)

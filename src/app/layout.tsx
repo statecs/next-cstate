@@ -7,6 +7,7 @@ import { Instrument_Serif, Hanken_Grotesk, JetBrains_Mono, Inter, Fraunces, Plus
 import AuroraNav from '@/components/AuroraNav';
 import AuroraBackground from '@/components/AuroraBackground';
 import AuroraFooter from '@/components/AuroraFooter';
+import AuroraEasterEggs from '@/components/AuroraEasterEggs';
 import AuroraReveal from '@/components/AuroraReveal';
 import AuroraMagnetic from '@/components/AuroraMagnetic';
 import AuroraScrollProgress from '@/components/AuroraScrollProgress';
@@ -81,9 +82,9 @@ const RootLayout = async ({ children }: { children: React.ReactNode }) => {
             className={`aurora flex flex-grow flex-col antialiased md:min-h-full ${titleFont.variable} ${bodyFont.variable} ${serif.variable} ${sans.variable} ${mono.variable} ${inter.variable} ${fraunces.variable} ${plusJakarta.variable}`}
         >
             <head>
-                {/* Both preferences, plus the calmer backdrop reading routes
-                    get, land on <html> before the browser has anything to
-                    paint. In <body> this ran late enough that a light-theme
+                {/* Both preferences, plus the calmer backdrop the home page and
+                    reading routes get, land on <html> before the browser has
+                    anything to paint. In <body> this ran late enough that a light-theme
                     reload flashed the dark default, and motion-off got a frame
                     of animation before it took hold. `reading` is here for the
                     same reason: AuroraCanvas sets it on navigation, but on a
@@ -97,11 +98,13 @@ const RootLayout = async ({ children }: { children: React.ReactNode }) => {
                     DOM — which restarts every entrance animation mid-flight. */}
                 <script
                     dangerouslySetInnerHTML={{
-                        __html: `(function(){try{var d=document.documentElement;if(localStorage.getItem('cs-theme')==='light')d.classList.add('light');if(localStorage.getItem('cs-motion-off')==='1')d.classList.add('noanim');if(/^\\/(writing|projects)(\\/|$)/.test(location.pathname))d.classList.add('reading')}catch(e){}})()`
+                        __html: `(function(){try{var d=document.documentElement;if(localStorage.getItem('cs-theme')==='light')d.classList.add('light');if(localStorage.getItem('cs-motion-off')==='1')d.classList.add('noanim');if(/^\\/(home|writing|projects)?(\\/|$)/.test(location.pathname))d.classList.add('reading')}catch(e){}})()`
                     }}
                 />
             </head>
-            <body className="aurora sm:min-h-full md:flex md:flex-grow md:flex-col">
+            {/* Browser extensions such as Grammarly add their own attributes here
+                before React starts. This covers <body> itself, not its children. */}
+            <body suppressHydrationWarning className="aurora sm:min-h-full md:flex md:flex-grow md:flex-col">
                 <AuthWrapper>
                     <SkipLink />
                     <AuroraBackground />
@@ -119,6 +122,7 @@ const RootLayout = async ({ children }: { children: React.ReactNode }) => {
                     <AuroraReveal />
                     <AuroraMagnetic />
                     <AuroraScrollProgress />
+                    <AuroraEasterEggs />
                     {process.env.NODE_ENV !== 'development' && (
                         <>
                             <Script

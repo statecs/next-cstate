@@ -19,7 +19,7 @@ const AuroraFooter: React.FC = () => {
     return (
         <footer className="aurora-footer">
             {!hideCard && (
-                <div className="aurora-foot-card aurora-reveal">
+                <div className="aurora-foot-card aurora-reveal" suppressHydrationWarning>
                     <div>
                         <h2>Let&apos;s Work Together</h2>
                         <p>Have a project in mind or want to collaborate? I&apos;d love to hear from you.</p>

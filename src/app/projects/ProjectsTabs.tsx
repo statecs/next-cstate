@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import AuroraProjectCard from '@/components/AuroraProjectCard';
 import AuroraAppCards from '@/components/AuroraAppCards';
+import { useIsMobile } from '@/hooks/useIsMobile';
 import { byNewest, formatProjectDate } from '@/utils/projectIndex';
 
 interface ProjectsTabsProps {
@@ -43,7 +44,13 @@ const ProjectsTabs: React.FC<ProjectsTabsProps> = ({ projects }) => {
             .map(([tag]) => tag);
     }, [allEntries]);
 
+    // Phones hide the filter and sort controls, so neither applies there: one set
+    // before turning the phone upright would be stuck on.
+    const phone = useIsMobile(641);
+
     const filtered = useMemo(() => {
+        if (phone) return [...allEntries].sort(byNewest);
+
         let result = allEntries.filter(e => {
             if (!tagFilter) return true;
             return (e.category || '').split(',').map(t => t.trim()).includes(tagFilter);
@@ -58,7 +65,7 @@ const ProjectsTabs: React.FC<ProjectsTabsProps> = ({ projects }) => {
         }
 
         return result;
-    }, [allEntries, tagFilter, sort]);
+    }, [allEntries, tagFilter, sort, phone]);
 
     const cycleSort = () => {
         setInteracted(true);
@@ -66,7 +73,7 @@ const ProjectsTabs: React.FC<ProjectsTabsProps> = ({ projects }) => {
     };
 
     return (
-        <div className="aurora-main aurora-page-shell">
+        <div className="aurora-main aurora-cv aurora-page-shell">
             <div className="aurora-wrap">
                 <div className="aurora-page-head">
                     <p className={`aurora-mono ${enterClass}`} style={enterStyle(0)}>§ 01 — Index of work</p>

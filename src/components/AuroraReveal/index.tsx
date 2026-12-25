@@ -2,6 +2,11 @@
 
 import { useEffect } from 'react';
 
+/**
+ * Fades `.aurora-reveal` elements in as they scroll into view by adding `in`.
+ * That can happen before React has hydrated that part of the page, so elements
+ * with the class also carry suppressHydrationWarning.
+ */
 const AuroraReveal: React.FC = () => {
     useEffect(() => {
         const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;

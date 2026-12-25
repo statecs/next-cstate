@@ -84,6 +84,8 @@ const AuroraNav: React.FC = () => {
         document.dispatchEvent(new CustomEvent('cs:theme'));
     };
 
+    const activeIndex = LINKS.findIndex(link => isActive(link.href));
+
     const userName = user ? `${user.given_name} ${user.family_name}` : 'Christopher State';
     const userEmail = user?.email || '';
 
@@ -106,7 +108,14 @@ const AuroraNav: React.FC = () => {
                 </span>
             </Link>
 
-            <nav aria-label="Primary" className="aurora-nav-links">
+            {/* On phones this is a floating menu at the bottom of the screen, and
+                the marker springs to the current page. */}
+            <nav
+                aria-label="Primary"
+                className="aurora-nav-links"
+                style={{ '--at': Math.max(activeIndex, 0) } as React.CSSProperties}
+            >
+                <i className={activeIndex < 0 ? 'aurora-nav-marker off' : 'aurora-nav-marker'} aria-hidden="true" />
                 {LINKS.map(link => (
                     <Link
                         key={link.href}

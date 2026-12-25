@@ -24,7 +24,7 @@ const WritingPage = async () => {
   }));
 
   return (
-    <div className="aurora-main aurora-page-shell aurora-enter-page">
+    <div className="aurora-main aurora-cv aurora-page-shell aurora-enter-page">
       <div className="aurora-wrap">
         <div className="aurora-page-head">
           <p className="aurora-mono">§ 01 — Index of writing</p>

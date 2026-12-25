@@ -4,6 +4,16 @@ import {invalidateCache} from '@/utils/cache';
 import {fetchPhotosLinkedCollections} from '@/utils/contentful';
 
 /**
+ * Suggestions quote entries on the pages of both sections. An entry that is made
+ * private or members-only has to leave all of them, not wait for the cache to expire.
+ */
+const refreshSuggestions = async () => {
+    await invalidateCache('relatedIndex/*');
+    revalidatePath('/projects', 'layout');
+    revalidatePath('/writing', 'layout');
+};
+
+/**
  * POST handler for Contentful webhook revalidation
  * Triggered when content is published/unpublished/deleted in Contentful
  */
@@ -37,6 +47,7 @@ export async function POST(request: NextRequest) {
             case 'collection': {
                 // Invalidate collection cache
                 await invalidateCache('collections/*');
+                await refreshSuggestions();
 
                 // Revalidate related pages
                 try {
@@ -69,6 +80,7 @@ export async function POST(request: NextRequest) {
             case 'writing': {
                 // Invalidate writing cache
                 await invalidateCache('writings/*');
+                await refreshSuggestions();
 
                 // Revalidate related pages
                 try {
@@ -142,6 +154,7 @@ export async function POST(request: NextRequest) {
             case 'caseStudy': {
                 await invalidateCache('caseStudies/*');
                 await invalidateCache('navigation/*');
+                await refreshSuggestions();
                 const slug = payload?.fields?.slug?.['en-US'];
                 if (slug) {
                     await revalidatePath(`/projects/${slug}`);

@@ -68,6 +68,7 @@ const AuroraProjectCard: React.FC<AuroraProjectCardProps> = ({
             ref={ref}
             href={href}
             className="aurora-card aurora-reveal"
+            suppressHydrationWarning
             style={style}
             onPointerMove={onMove}
             onPointerLeave={onLeave}
@@ -89,6 +90,8 @@ const AuroraProjectCard: React.FC<AuroraProjectCardProps> = ({
                 <span className="num">№ {number}</span>
                 <span className={badgeClass}>{badge}</span>
             </div>
+            {/* Phones list the cards as rows: just the year and the title. */}
+            {dateLabel && <span className="row-yr">{dateLabel.slice(-4)}</span>}
             <h3>{title}</h3>
             {blurb && <p className="blurb">{blurb}</p>}
             <div className="card-foot">

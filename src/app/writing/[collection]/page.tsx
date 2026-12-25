@@ -4,7 +4,7 @@ import { getCollectionSeo } from '@/utils/helpers';
 import config from '@/utils/config';
 import { CollectionPageClient } from './CollectionPageClient';
 import { getKindeServerSession } from "@kinde-oss/kinde-auth-nextjs/server";
-import { findRelated, normalizeTags } from '@/utils/related';
+import { findRelated, writingItem } from '@/utils/related';
 import RelatedPosts from '@/components/RelatedPosts';
 
 interface Props {
@@ -30,19 +30,16 @@ export default async function CollectionPage(props: Props) {
   const { isAuthenticated } = getKindeServerSession();
   const authStatus = (await isAuthenticated()) === true;
 
-  const { writings } = await fetchRelatedIndex(isDraftModeEnabled);
-  const related = findRelated(
-    { slug: params.collection, tags: normalizeTags(collection?.category) },
-    writings,
-    { includePrivate: authStatus }
-  );
+  const related = collection
+    ? findRelated(writingItem(collection), await fetchRelatedIndex(isDraftModeEnabled), { includePrivate: authStatus })
+    : [];
 
   return (
     <CollectionPageClient
       params={params}
       collection={collection}
       serverAuthStatus={authStatus}
-      related={<RelatedPosts items={related} heading="More writing" />}
+      related={<RelatedPosts items={related} from="writing" />}
     />
   );
 }

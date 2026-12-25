@@ -39,7 +39,7 @@ const PageHead = ({ eyebrow = 200, lines = [520, 340] }: { eyebrow?: number; lin
  */
 export const CardGridSkeleton = ({ count = 6, square }: { count?: number; square?: boolean }) =>
     square ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 pb-[clamp(60px,10vh,120px)]">
+        <div className="aurora-skel-rows grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 pb-[clamp(60px,10vh,120px)]">
             {Array.from({ length: count }).map((_, i) => (
                 <div key={i}>
                     <div className="aurora-skel aspect-square" style={{ borderRadius: 0 }} />
@@ -48,7 +48,7 @@ export const CardGridSkeleton = ({ count = 6, square }: { count?: number; square
             ))}
         </div>
     ) : (
-        <div className="aurora-grid" style={{ paddingBottom: 'clamp(60px,10vh,120px)' }}>
+        <div className="aurora-skel-rows aurora-grid" style={{ paddingBottom: 'clamp(60px,10vh,120px)' }}>
             {Array.from({ length: count }).map((_, i) => (
                 // Taller than the card's min-height: these cards lead with a
                 // cover band, so the text below it starts further down.
@@ -71,18 +71,18 @@ export const IndexSkeleton = ({
     meta?: boolean;
     square?: boolean;
 }) => (
-    <div className="aurora-main aurora-page-shell" aria-busy="true" aria-label="Loading">
+    <div className="aurora-main aurora-cv aurora-page-shell" aria-busy="true" aria-label="Loading">
         <div className="aurora-wrap">
             <PageHead />
             {filters && (
-                <div className="flex flex-wrap gap-2.5 py-5">
+                <div className="aurora-skel-tools flex flex-wrap gap-2.5 py-5">
                     {[120, 104, 88, 96, 112].map((w, i) => (
                         <SkelBar key={i} w={w} h={34} round />
                     ))}
                 </div>
             )}
             {meta && (
-                <div className="flex justify-between py-4">
+                <div className="aurora-skel-tools flex justify-between py-4">
                     <SkelBar w={180} h={11} />
                     <SkelBar w={120} h={11} />
                 </div>
@@ -112,7 +112,7 @@ export const TimelineSkeleton = ({ count = 4 }: { count?: number }) => (
 
 /** /home — hero, about + journey, then the ask-me-anything card. */
 export const HomeSkeleton = () => (
-    <div className="aurora-main" aria-busy="true" aria-label="Loading">
+    <div className="aurora-main aurora-cv aurora-home" aria-busy="true" aria-label="Loading">
         <section className="aurora-hero">
             <div className="aurora-hero-inner flex flex-col items-center gap-5">
                 <SkelBar w="min(70vw, 560px)" h="clamp(48px,9vw,96px)" />

@@ -1,7 +1,7 @@
 import {cache} from 'react';
 import 'server-only';
 import {readCache, writeCache, generateCacheKey} from './cache';
-import {normalizeTags, type RelatedItem} from './related';
+import {caseStudyItem, projectItem, writingItem, type RelatedItem} from './related';
 
 /**
  * Fetch from Contentful GraphQL API
@@ -950,14 +950,15 @@ export const fetchCaseStudiesForSitemap = async (): Promise<CaseStudy[]> => {
 
 
 /**
- * Slim index of everything that can be suggested as related reading.
+ * Slim index of everything that can be suggested as related reading, with the
+ * text of each entry: suggestions are matched on what it says (see related.ts).
  *
  * Deliberately not built on fetchAllCollections/fetchAllWritings — those pull
  * up to 50 photos per entry, which is far more payload than a link needs.
  */
 export const fetchRelatedIndex = async (
     preview: boolean = false
-): Promise<{projects: RelatedItem[]; writings: RelatedItem[]}> => {
+): Promise<RelatedItem[]> => {
     const query = `query {
         collectionCollection(
             limit: 50,
@@ -972,6 +973,10 @@ export const fetchRelatedIndex = async (
                 category
                 date
                 isPublic
+                showDescription
+                description {
+                    json
+                }
             }
         }
         caseStudyCollection(limit: 50, preview: ${preview ? 'true' : 'false'}) {
@@ -981,6 +986,11 @@ export const fetchRelatedIndex = async (
                 subtitle
                 tags
                 isPublic
+                seoDescription
+                backgroundHeading
+                backgroundBody
+                resultsHeading
+                resultsSummary
                 sys {
                     firstPublishedAt
                 }
@@ -999,50 +1009,32 @@ export const fetchRelatedIndex = async (
                 date
                 isPublic
                 isMembersOnly
+                showDescription
+                description {
+                    json
+                }
             }
         }
     }`;
-    const response: any = await fetchContent(query, preview, 'relatedIndex');
-
-    const collections: RelatedItem[] = (
-        response?.data?.collectionCollection?.items || []
-    ).map((item: any) => ({
-        slug: item.slug,
-        title: item.title,
-        subtitle: item.subtitle ?? null,
-        tags: normalizeTags(item.category),
-        kind: 'project' as const,
-        date: item.date ?? null,
-        isPublic: item.isPublic
-    }));
-
-    const caseStudies: RelatedItem[] = (
-        response?.data?.caseStudyCollection?.items || []
-    ).map((item: any) => ({
-        slug: item.slug,
-        title: item.title,
-        subtitle: item.subtitle ?? null,
-        tags: normalizeTags(item.tags),
-        kind: 'case-study' as const,
-        date: item.sys?.firstPublishedAt ?? null,
-        isPublic: item.isPublic
-    }));
-
-    const writings: RelatedItem[] = (
-        response?.data?.writingCollection?.items || []
-    ).map((item: any) => ({
-        slug: item.slug,
-        title: item.title,
-        tags: normalizeTags(item.category),
-        kind: 'writing' as const,
-        date: item.date ?? null,
-        // Members-only posts bounce straight to a paywall redirect, so they are
-        // no more linkable here than a private one.
-        isPublic: item.isPublic === false || item.isMembersOnly === true ? false : item.isPublic
-    }));
-
-    return {
-        projects: [...collections, ...caseStudies],
-        writings
+    // Suggestions are an extra. Whatever fails to load is left out, and the page still renders.
+    const without = <T,>(fallback: T) => (error: unknown): T => {
+        console.error('[Related]', error);
+        return fallback;
     };
+    // Both lists are already warm: the layout around these pages asks for one of them.
+    const [response, projectLinks, writingLinks]: [any, Link[], Link[]] = await Promise.all([
+        fetchContent(query, preview, 'relatedIndex').catch(without(null)),
+        fetchCollectionNavigation().catch(without<Link[]>([])),
+        fetchWritingNavigation().catch(without<Link[]>([]))
+    ]);
+    // An empty list lists nothing, so nothing from that section is suggested.
+    const unlisted = (links: Link[], slug: string) => !links.some(link => link.url === `/${slug}`);
+
+    const collections: RelatedItem[] = (response?.data?.collectionCollection?.items || [])
+        .map((item: any) => ({...projectItem(item), unlisted: unlisted(projectLinks, item.slug)}));
+    const caseStudies: RelatedItem[] = (response?.data?.caseStudyCollection?.items || []).map(caseStudyItem);
+    const writings: RelatedItem[] = (response?.data?.writingCollection?.items || [])
+        .map((item: any) => ({...writingItem(item), unlisted: unlisted(writingLinks, item.slug)}));
+
+    return [...collections, ...caseStudies, ...writings];
 };

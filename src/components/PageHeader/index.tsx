@@ -163,7 +163,7 @@ const renderOptions = {
 
         [BLOCKS.HEADING_1]: (node: Block | Inline, children: React.ReactNode) => {
             if (node.nodeType === 'heading-1') {
-              return <h1 className="text-[var(--aurora-text)] font-serif">{children}</h1>;
+              return <h1 suppressHydrationWarning className="text-[var(--aurora-text)] font-serif">{children}</h1>;
             }
             return null;
           },
@@ -214,14 +214,16 @@ const renderOptions = {
 
             if (node.content?.some(content =>
                 content.marks?.some(mark => mark.type === 'code'))) {
-              return <p>
+              // Spaced like a paragraph, but not one: a <p> cannot hold a code block,
+              // and React redraws the whole article when the browser moves it out.
+              return <div className="mb-4 text-[var(--aurora-text)] lg:mb-5 lg:leading-relaxed [li>&]:mb-0">
                 {node.content.map((content, i) => {
                   if (content.marks?.some(mark => mark.type === 'code')) {
                     return <CodeBlock key={i} text={content.value || ''} />;
                   }
                   return <span key={i}>{content.value}</span>;
                 })}
-              </p>;
+              </div>;
             }
 
             return <p className="mb-4">{children}</p>;
@@ -285,12 +287,12 @@ const PageHeader: React.FC<Props> = ({
                                     href={`${basePath}/${backUrl}`}
                                     className="group space-x-2 focus:outline-dotted focus:outline-2 focus:outline-offset-2 focus:outline-[var(--aurora-text)] sm:inline-flex sm:items-baseline"
                                 >
-                                    <h1 className="max-w-5xl space-x-2 text-balance break-normal font-serif text-xl text-[var(--aurora-text)] underline-offset-4 group-hover:underline sm:text-2xl md:max-w-5xl md:text-3xl">
+                                    <h1 suppressHydrationWarning className="max-w-5xl space-x-2 text-balance break-normal font-serif text-xl text-[var(--aurora-text)] underline-offset-4 group-hover:underline sm:text-2xl md:max-w-5xl md:text-3xl">
                                         <span>{title}</span>
                                     </h1>
                                 </Link>
                             ) : (
-                                <h1 className="max-w-5xl space-x-2 text-balance break-normal font-serif text-xl text-[var(--aurora-text)] underline-offset-4 group-hover:underline sm:text-2xl md:max-w-5xl md:text-3xl">
+                                <h1 suppressHydrationWarning className="max-w-5xl space-x-2 text-balance break-normal font-serif text-xl text-[var(--aurora-text)] underline-offset-4 group-hover:underline sm:text-2xl md:max-w-5xl md:text-3xl">
                                     <span>{title}</span>
                                 </h1>
                             )}

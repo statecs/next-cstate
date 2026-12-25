@@ -1,10 +1,6 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { usePathname } from 'next/navigation';
-
-// Articles and case studies are for reading, so the backdrop steps back there.
-const READING_ROUTE = /^\/(writing|projects)(\/|$)/;
 
 // Dark theme: ice blue / steel / teal / slate — cool aurora, no lavender/pink
 export const STOPS_DARK: Array<[number, number, number]> = [
@@ -35,15 +31,6 @@ export const ramp = (stops: Array<[number, number, number]>, h: number): [number
 
 const AuroraCanvas: React.FC = () => {
     const ref = useRef<HTMLCanvasElement>(null);
-    const pathname = usePathname();
-
-    // A class on <html> rather than component state: the render loop reads it
-    // per frame, so navigating between a reading route and the rest eases over
-    // instead of tearing the engine down and reshuffling every particle.
-    // The pre-paint script in layout.tsx sets the same class on a hard load.
-    useEffect(() => {
-        document.documentElement.classList.toggle('reading', READING_ROUTE.test(pathname));
-    }, [pathname]);
 
     useEffect(() => {
         const cv = ref.current;
