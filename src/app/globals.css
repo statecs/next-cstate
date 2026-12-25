@@ -404,11 +404,9 @@ html.noanim .aurora-cursor-dot {
     letter-spacing: -0.01em;
     line-height: 1.05;
     background: linear-gradient(110deg, #e9f1f8, #8dc0eb, #4fd0b5);
-    background-size: 200% 100%;
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    animation: flux-sweep 7s linear infinite;
 }
 
 /* --- hero --- */
@@ -420,6 +418,8 @@ html.noanim .aurora-cursor-dot {
     text-align: center;
     position: relative;
     padding: 0 clamp(20px, 5vw, 80px);
+    /* a letter dragged past the edge must not make the page scroll sideways */
+    overflow-x: clip;
 }
 
 .aurora-hero::before {
@@ -441,8 +441,6 @@ html.noanim .aurora-cursor-dot {
     max-width: 980px;
     padding-top: 60px;
     width: 100%;
-    /* pointer parallax (shallow layer; the title adds its own on top) */
-    transform: translate3d(calc(var(--par-x, 0) * -10px), calc(var(--par-y, 0) * -7px), 0);
 }
 
 .aurora-eyebrow {
@@ -474,59 +472,73 @@ html.noanim .aurora-cursor-dot {
     font-size: var(--aurora-title-size);
     color: var(--aurora-text);
     margin: 0;
-    /* pointer parallax (deeper layer than the rest of the hero) */
-    transform: translate3d(calc(var(--par-x, 0) * -8px), calc(var(--par-y, 0) * -6px), 0);
+    /* AuroraTitle measures its letters from here */
+    position: relative;
 }
 
-/* --- staggered per-letter title reveal --- */
+/* --- title letters: they drop in and bounce, then AuroraTitle takes over --- */
 
-/* backwards fill: after the entrance the natural styles apply, so :hover can transition */
 .aurora-title .ch {
     display: inline-block;
-    animation: aurora-ch-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    transform-origin: 50% 86%;
+    /* backwards fill: once landed, the inline transform from the script applies */
+    animation: aurora-ch-drop 0.95s backwards;
     animation-delay: var(--ch-delay, 0ms);
-    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), color 0.3s;
 }
 
-.aurora-title .ch:hover {
-    transform: translateY(-0.08em) skewX(-6deg);
-    color: var(--aurora-lav);
+.aurora-title.live .ch {
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: pan-y;
 }
 
-@keyframes aurora-ch-in {
-    from {
+.aurora-title.live .ch:active {
+    cursor: grabbing;
+}
+
+@keyframes aurora-ch-drop {
+    0% {
         opacity: 0;
-        transform: translateY(0.55em) rotate(4deg);
-        filter: blur(10px);
+        transform: translateY(-75vh) rotate(var(--ch-tilt, 0deg));
+        animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
     }
-}
-
-@keyframes aurora-em-in {
-    from {
-        opacity: 0;
-        transform: translateY(0.3em) scale(0.97);
+    8% {
+        opacity: 1;
+    }
+    50% {
+        transform: translateY(0) rotate(0deg) scale(1.08, 0.84);
+        animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+    }
+    68% {
+        transform: translateY(-0.13em) rotate(calc(var(--ch-tilt, 0deg) * -0.3)) scale(0.98, 1.03);
+        animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
+    }
+    86% {
+        transform: translateY(0) rotate(0deg) scale(1.02, 0.96);
+    }
+    100% {
+        transform: none;
     }
 }
 
 .aurora-title em {
+    display: inline-block;
     font-style: italic;
     font-size: 1.08em;
+}
+
+/* Each letter moves on its own, so each carries its own slice of the gradient.
+   The padding keeps the slanted strokes inside the box the text is cut from. */
+.aurora-title em .ch {
+    padding: 0.12em 0.1em 0.2em;
+    margin: -0.12em -0.1em -0.2em;
     background: var(--aurora-grad-title);
-    background-size: 300% 100%;
+    background-size: calc(var(--n) * 100%) 100%;
+    background-position: calc(var(--i) / (var(--n) - 1) * 100%) 0;
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 0 28px rgba(141, 192, 235, 0.40));
-    animation:
-        aurora-em-in 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.45s backwards,
-        flux-sweep 5s linear infinite,
-        flux-glow 4s ease-in-out infinite;
-    display: inline-block;
-    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.aurora-title em:hover {
-    transform: translateY(-0.05em);
 }
 
 .aurora-lede {
@@ -535,21 +547,6 @@ html.noanim .aurora-cursor-dot {
     margin: 28px auto 0;
     max-width: 620px;
     text-wrap: balance;
-}
-
-/* --- hero cursor spotlight (position driven by AuroraHeroFX) --- */
-
-.aurora-hero::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: radial-gradient(
-        480px circle at var(--spot-x, 50%) var(--spot-y, 46%),
-        rgba(141, 192, 235, 0.10),
-        transparent 65%
-    );
 }
 
 /* --- hero corner HUD --- */
@@ -893,7 +890,6 @@ html.noanim .aurora-cursor-dot {
     to {
         opacity: 0;
         transform: translateY(-60px) scale(0.94);
-        filter: blur(6px);
     }
 }
 
@@ -1505,10 +1501,16 @@ html:not(.light) .aurora-article-svg {
 .aurora-apps-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
+    gap: 18px;
     margin: 0;
     padding: 0;
     list-style: none;
+}
+
+@media (max-width: 900px) {
+    .aurora-apps-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 .aurora-apps-grid li {
@@ -1517,93 +1519,40 @@ html:not(.light) .aurora-article-svg {
 
 .aurora-apps-card {
     flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    padding: 24px 26px;
-    border-radius: 20px;
+    padding: 12px;
+    border-radius: 22px;
     border: 1px solid var(--aurora-line);
     background: var(--aurora-glass);
     color: var(--aurora-text);
     backdrop-filter: blur(10px);
-    transition: border-color 0.25s, background 0.25s;
-    /* Anchors the corner link's stretched hit area below. */
+    transition: border-color 0.25s;
+    /* Anchors the arrow's stretched hit area below. */
     position: relative;
-}
-
-/* The corner link's hit area covers the whole card, so a click anywhere opens
-   the live site. The project link sits above it and keeps its own target. */
-.aurora-apps-open::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 20px;
 }
 
 .aurora-apps-card:not(.soon):hover {
     border-color: var(--aurora-line2);
-    background: var(--aurora-glass2);
+}
+
+.aurora-apps-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 18px 12px 10px;
 }
 
 .aurora-apps-top {
     display: flex;
     align-items: center;
-    gap: 14px;
-}
-
-.aurora-apps-titles {
-    flex: 1;
-    min-width: 0;
-}
-
-/* Top-right: open the live site in a new tab. */
-.aurora-apps-open {
-    flex: none;
-    align-self: flex-start;
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    border: 1px solid var(--aurora-line2);
-    display: grid;
-    place-items: center;
-    color: var(--aurora-muted);
-    transition: color 0.2s, border-color 0.2s, background 0.2s, transform 0.2s;
-}
-
-.aurora-apps-open:hover,
-.aurora-apps-open:focus-visible,
-.aurora-apps-card:hover .aurora-apps-open {
-    color: var(--aurora-text);
-    border-color: rgba(141, 192, 235, 0.45);
-    background: var(--aurora-glass2);
-}
-
-.aurora-apps-card:hover .aurora-apps-open svg {
-    transform: translate(1px, -1px);
-}
-
-.aurora-apps-open svg {
-    transition: transform 0.2s;
-}
-
-.aurora-apps-open:focus-visible {
-    outline: 2px solid var(--aurora-lav);
-    outline-offset: 2px;
+    gap: 10px;
 }
 
 .aurora-apps-icon {
     flex: none;
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    border: 1px solid var(--aurora-line2);
-    display: grid;
-    place-items: center;
-    color: var(--aurora-muted);
-    transition: color 0.25s;
-}
-
-.aurora-apps-card:not(.soon):hover .aurora-apps-icon {
     color: var(--aurora-lav);
 }
 
@@ -1611,7 +1560,7 @@ html:not(.light) .aurora-article-svg {
     margin: 0;
     font-family: var(--aurora-sans);
     font-weight: 600;
-    font-size: 1.1rem;
+    font-size: 1.15rem;
     line-height: 1.3;
     color: var(--aurora-text);
 }
@@ -1619,49 +1568,68 @@ html:not(.light) .aurora-article-svg {
 .aurora-apps-blurb {
     margin: 0;
     color: var(--aurora-muted);
-    font-size: 0.9rem;
+    font-size: 0.95rem;
     line-height: 1.4;
+}
+
+/* Opens the live site in a new tab. Its hit area covers the whole card, so a
+   click anywhere does the same; the project link sits above it. */
+.aurora-apps-open {
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+    color: var(--aurora-muted);
+    transition: color 0.2s;
+}
+
+.aurora-apps-open::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 22px;
+}
+
+.aurora-apps-open svg {
+    transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.aurora-apps-card:hover .aurora-apps-open,
+.aurora-apps-open:focus-visible {
+    color: var(--aurora-text);
+}
+
+.aurora-apps-card:hover .aurora-apps-open svg {
+    transform: translate(3px, -3px);
+}
+
+.aurora-apps-open:focus-visible {
+    outline: none;
+}
+
+.aurora-apps-open:focus-visible::after {
+    outline: 2px solid var(--aurora-lav);
+    outline-offset: 2px;
 }
 
 .aurora-apps-desc {
     margin: 0;
+    max-width: 58ch;
     color: var(--aurora-muted);
     font-size: 0.95rem;
-    line-height: 1.6;
-    /* Takes the slack, so the footers line up across a row. */
-    flex: 1;
+    line-height: 1.55;
 }
 
+/* At the bottom of the card, so the lines match up across a row. */
 .aurora-apps-foot {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px 16px;
-    padding-top: 14px;
-    border-top: 1px solid var(--aurora-line);
-}
-
-.aurora-apps-platforms {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.aurora-apps-platforms li {
-    padding: 3px 9px;
-    border-radius: 999px;
-    border: 1px solid var(--aurora-line);
+    gap: 16px;
+    margin-top: auto;
+    font-size: 0.9rem;
     color: var(--aurora-muted);
-    font-size: 0.75rem;
-    line-height: 1.4;
 }
 
-
-.aurora-apps-link,
 .aurora-apps-soon {
     margin-left: auto;
 }
@@ -1669,28 +1637,20 @@ html:not(.light) .aurora-article-svg {
 .aurora-apps-link {
     position: relative;
     z-index: 1;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 34px;
-    padding: 0 13px;
-    border-radius: 999px;
-    border: 1px solid var(--aurora-line);
-    color: var(--aurora-muted);
-    font-family: var(--aurora-mono);
-    font-size: 0.7rem;
-    letter-spacing: 0.06em;
-    text-decoration: none;
+    display: inline-block;
+    margin-left: auto;
+    line-height: 36px;
+    text-decoration: underline;
+    text-decoration-color: var(--aurora-line2);
+    text-underline-offset: 5px;
     white-space: nowrap;
-    transition: color 0.2s, border-color 0.2s, background 0.2s;
+    transition: color 0.2s, text-decoration-color 0.2s;
 }
-
 
 .aurora-apps-link:hover,
 .aurora-apps-link:focus-visible {
     color: var(--aurora-text);
-    border-color: rgba(141, 192, 235, 0.45);
-    background: var(--aurora-glass2);
+    text-decoration-color: var(--aurora-lav);
 }
 
 .aurora-apps-link:focus-visible {
@@ -1705,26 +1665,471 @@ html:not(.light) .aurora-article-svg {
     opacity: 0.65;
 }
 
-.aurora-apps-soon {
-    font-family: var(--aurora-mono);
-    font-size: 0.7rem;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--aurora-faint);
+/* --- the demos on the app cards ---
+   The plain rules are the finished picture, which is what a card shows at rest.
+   `.play` (on hover) runs the way there once. `--t` is when a part starts. */
+
+.aurora-apps-stage {
+    height: 208px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 32px;
+    padding: 0 20px;
+    overflow: hidden;
+    border-radius: 13px;
+    background: radial-gradient(90% 110% at 50% 0%, rgba(91, 159, 216, 0.16), transparent 75%), var(--aurora-bg2);
+    color: var(--aurora-text);
+    font-size: 0.85rem;
+    line-height: 1.3;
 }
 
-/* Phones: one card per row, now that each holds a paragraph. */
+.aurora-apps-stage:not(.play) * {
+    animation: none !important;
+}
+
+.aurora-apps-stage i,
+.aurora-apps-stage em {
+    font-style: normal;
+}
+
+@keyframes demo-wipe {
+    from { clip-path: inset(0 100% 0 0); }
+    to { clip-path: inset(0 0 0 0); }
+}
+
+@keyframes demo-pop {
+    from { opacity: 0; transform: scale(0.3); }
+}
+
+/* Notely: sound on the left turns into notes on the right */
+.demo-wave {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 76px;
+}
+
+.demo-wave i {
+    width: 3px;
+    height: var(--h);
+    border-radius: 3px;
+    background: var(--aurora-lav);
+}
+
+.demo-wave i {
+    /* An odd number of swings, so every bar ends at its full height. */
+    animation: demo-wave 0.42s ease-in-out calc(var(--i) * -90ms) 7 alternate both;
+}
+
+@keyframes demo-wave {
+    from { transform: scaleY(0.2); }
+    to { transform: scaleY(1); }
+}
+
+.demo-notes {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.demo-notes li {
+    padding: 4px 0;
+    color: var(--aurora-muted);
+    white-space: nowrap;
+}
+
+.demo-notes li:first-child {
+    color: var(--aurora-text);
+    font-weight: 600;
+}
+
+.demo-notes li {
+    animation: demo-wipe 0.45s ease-out var(--t) both;
+}
+
+/* AltVision: a scan reads the picture, then the alt text is typed out */
+.demo-altvision {
+    flex-direction: column;
+    gap: 14px;
+}
+
+.demo-picture {
+    position: relative;
+    overflow: hidden;
+    border-radius: 9px;
+}
+
+.demo-picture svg {
+    display: block;
+}
+
+.demo-scan {
+    position: absolute;
+    inset: 0 auto 0 -44px;
+    width: 44px;
+    border-right: 2px solid #fff;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45));
+}
+
+.demo-scan {
+    animation: demo-scan 1.1s ease-in-out 0.2s both;
+}
+
+@keyframes demo-scan {
+    to { transform: translateX(224px); }
+}
+
+.demo-alt-text {
+    font-family: var(--aurora-mono);
+    font-size: 0.8rem;
+}
+
+.demo-alt-text {
+    animation: demo-wipe 1.1s steps(30) 1.2s both;
+}
+
+/* Tillsa: a tick on one list shows up on the other */
+.demo-tillsa {
+    gap: 18px;
+}
+
+.demo-list {
+    width: 138px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 14px 16px 16px;
+    border: 1px solid var(--aurora-line2);
+    border-radius: 14px;
+    background: var(--aurora-glass);
+}
+
+.demo-list b {
+    color: var(--aurora-muted);
+    font-size: 0.78rem;
+    font-weight: 500;
+}
+
+.demo-list span {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.demo-list i,
+.demo-voucher p i {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 17px;
+    height: 17px;
+    border: 1.5px solid var(--aurora-faint);
+    border-radius: 50%;
+}
+
+.demo-list .done i,
+.demo-voucher p i {
+    border-color: transparent;
+    background: var(--aurora-aqua);
+    color: var(--aurora-bg);
+}
+
+.demo-list .done em {
+    color: var(--aurora-muted);
+    background: linear-gradient(currentColor, currentColor) 0 58% / 100% 1px no-repeat;
+}
+
+.demo-list .done i {
+    animation: demo-tick 0.45s cubic-bezier(0.3, 1.9, 0.5, 1) var(--t) both;
+}
+
+.demo-list .done i svg {
+    animation: demo-pop 0.2s ease-out var(--t) both;
+}
+
+.demo-list .done em {
+    animation: demo-strike 0.3s ease-out var(--t) both;
+}
+
+@keyframes demo-tick {
+    0% {
+        border-color: var(--aurora-faint);
+        background: transparent;
+    }
+    1% {
+        transform: scale(0.7);
+    }
+}
+
+@keyframes demo-strike {
+    from {
+        color: var(--aurora-text);
+        background-size: 0 1px;
+    }
+}
+
+/* Verifa: a receipt gets booked line by line */
+.demo-receipt {
+    flex: none;
+    width: 108px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 16px 14px 22px;
+    background: #fff;
+    color: #47525c;
+    font-size: 0.78rem;
+    transform: rotate(-5deg);
+    clip-path: polygon(
+        0 0, 100% 0, 100% calc(100% - 7px), 91.7% 100%, 83.3% calc(100% - 7px), 75% 100%, 66.7% calc(100% - 7px),
+        58.3% 100%, 50% calc(100% - 7px), 41.7% 100%, 33.3% calc(100% - 7px), 25% 100%, 16.7% calc(100% - 7px),
+        8.3% 100%, 0 calc(100% - 7px)
+    );
+}
+
+.demo-receipt b {
+    padding-top: 8px;
+    border-top: 1px dashed #b9c2ca;
+    color: #12181f;
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.demo-receipt {
+    animation: demo-tilt 0.6s cubic-bezier(0.3, 1.9, 0.5, 1) 0.2s both;
+}
+
+@keyframes demo-tilt {
+    from { transform: rotate(4deg); }
+}
+
+.demo-voucher {
+    width: 226px;
+    font-variant-numeric: tabular-nums;
+}
+
+.demo-voucher div {
+    display: grid;
+    grid-template-columns: 42px 1fr auto;
+    align-items: baseline;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--aurora-line);
+}
+
+.demo-voucher code {
+    color: var(--aurora-muted);
+    font-family: var(--aurora-mono);
+    font-size: 0.78rem;
+}
+
+.demo-voucher p {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding-top: 10px;
+    color: var(--aurora-muted);
+}
+
+.demo-voucher div {
+    animation: demo-wipe 0.4s ease-out var(--t) both;
+}
+
+.demo-voucher p {
+    transform-origin: 8px 70%;
+    animation: demo-pop 0.4s cubic-bezier(0.3, 1.8, 0.5, 1) 1.6s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .aurora-apps-stage * {
+        animation: none !important;
+    }
+}
+
+html.noanim .aurora-apps-stage * {
+    animation: none !important;
+}
+
+/* --- "More like this" under an article or project --- */
+
+.aurora-related {
+    max-width: 1152px;
+    margin: 0 auto;
+    padding: 56px 32px 72px;
+}
+
+.aurora-related h2 {
+    margin: 0 0 22px;
+    color: var(--aurora-text);
+    font-family: var(--aurora-serif);
+    font-size: clamp(1.9rem, 3.5vw, 2.6rem);
+    line-height: 1;
+    letter-spacing: -0.02em;
+}
+
+.aurora-related ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-bottom: 1px solid var(--aurora-line);
+}
+
+.aurora-related li {
+    border-top: 1px solid var(--aurora-line);
+}
+
+.aurora-related a {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 5fr) minmax(0, 6fr) 20px;
+    gap: 6px 24px;
+    align-items: baseline;
+    padding: 20px 0;
+    line-height: 1.5;
+}
+
+.aurora-related .yr {
+    color: var(--aurora-muted);
+    font-family: var(--aurora-mono);
+    font-size: 0.85rem;
+}
+
+.aurora-related h3 {
+    margin: 0;
+    color: var(--aurora-text);
+    font-family: var(--aurora-sans);
+    font-size: 1.05rem;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+.aurora-related p {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 0;
+    color: var(--aurora-muted);
+    font-size: 0.95rem;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.aurora-related p b {
+    margin-right: 10px;
+    color: var(--aurora-lav);
+    font-weight: 500;
+}
+
+.aurora-related .arr {
+    color: var(--aurora-muted);
+    transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1), color 0.2s;
+}
+
+.aurora-related a:is(:hover, :focus-visible) .arr {
+    color: var(--aurora-text);
+    transform: translateX(5px);
+}
+
+@media (max-width: 860px) {
+    .aurora-related {
+        padding: 40px 24px 48px;
+    }
+    .aurora-related a {
+        grid-template-columns: 44px minmax(0, 1fr) 20px;
+        gap: 4px 12px;
+        padding: 14px 0;
+    }
+    .aurora-related h3 {
+        font-size: 1rem;
+    }
+    .aurora-related p {
+        grid-row: 2;
+        grid-column: 2;
+        font-size: 0.9rem;
+    }
+}
+
+/* --- easter eggs (AuroraEasterEggs) --- */
+
+.aurora-egg-note {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    z-index: 250;
+    width: max-content;
+    max-width: min(560px, calc(100vw - 40px));
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+.aurora-egg-note p {
+    margin: 0;
+    padding: 12px 22px;
+    border-radius: 24px;
+    background: var(--aurora-text);
+    color: var(--aurora-bg);
+    font-size: 0.95rem;
+    line-height: 1.45;
+    text-align: center;
+    animation: aurora-egg-note 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@keyframes aurora-egg-note {
+    from { opacity: 0; transform: translateY(24px) scale(0.92); }
+}
+
+.aurora-egg-treats {
+    position: fixed;
+    inset: 0;
+    z-index: 240;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.aurora-egg-treats i {
+    position: absolute;
+    top: -60px;
+    animation: aurora-egg-fall var(--time) cubic-bezier(0.45, 0.1, 0.8, 0.7) var(--delay) both;
+}
+
+@keyframes aurora-egg-fall {
+    to { transform: translateY(calc(100vh + 120px)) rotate(var(--spin)); }
+}
+
+/* "a11y": what assistive technology goes by. Outlines only, so nothing moves. */
+html.xray #main :is(h1, h2, h3, h4) {
+    outline: 2px solid var(--aurora-lav);
+    outline-offset: 4px;
+}
+
+html.xray #main :is(a[href], button, input, textarea) {
+    outline: 2px dotted var(--aurora-aqua);
+    outline-offset: 2px;
+}
+
+html.xray :is(nav, header, footer, section[aria-label], section[aria-labelledby]) {
+    outline: 1px dashed var(--aurora-pink);
+    outline-offset: -4px;
+}
+
+html.xray img:not([alt]) {
+    outline: 4px solid #e5484d;
+}
+
 @media (max-width: 640px) {
-    .aurora-apps {
-        padding: 24px 0 48px;
+    /* Above the menu. */
+    .aurora-egg-note {
+        bottom: calc(92px + env(safe-area-inset-bottom, 0px));
     }
-    .aurora-apps-grid {
-        grid-template-columns: 1fr;
-        gap: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .aurora-egg-note p {
+        animation: none;
     }
-    .aurora-apps-card {
-        padding: 20px;
-    }
+}
+
+html.noanim .aurora-egg-note p {
+    animation: none;
 }
 
 /* --- mobile section pill (FloatingHeader) --- */
@@ -1923,6 +2328,15 @@ html:not(.light) .aurora-article-svg {
     }
 }
 
+/* --- phones only: the CV facts, row toggles and years, and the menu's marker --- */
+
+.aurora-cv-facts,
+.aurora-tl-toggle,
+.aurora-nav-marker,
+.row-yr {
+    display: none;
+}
+
 /* --- about grid + timeline --- */
 
 .aurora-about-grid {
@@ -1974,13 +2388,79 @@ html:not(.light) .aurora-article-svg {
     color: var(--aurora-faint);
     font-family: var(--aurora-mono);
     font-weight: 500;
+}
+
+.aurora-side-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
     margin-bottom: 18px;
 }
 
+.aurora-shake {
+    /* A comfortable tap target without pushing the heading around. */
+    margin: -12px;
+    padding: 12px;
+    border: 0;
+    background: none;
+    color: var(--aurora-muted);
+    font-family: var(--aurora-sans);
+    font-size: 0.85rem;
+    line-height: 1;
+    text-decoration: underline;
+    text-decoration-color: var(--aurora-line2);
+    text-underline-offset: 4px;
+    cursor: pointer;
+    transition: color 0.2s, text-decoration-color 0.2s;
+}
+
+.aurora-shake:hover,
+.aurora-shake:focus-visible {
+    color: var(--aurora-text);
+    text-decoration-color: var(--aurora-lav);
+}
+
+/* Runs the full width of the card; its bottom line is the floor the pills land on. */
 .aurora-chips {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
+    align-content: flex-start;
     gap: 9px;
+    margin: 0 -26px;
+    padding: 0 26px 22px;
+    list-style: none;
+    border-bottom: 1px solid var(--aurora-line);
+}
+
+/* Room for the heap, held from the first paint so nothing shifts when it starts. */
+@media (min-width: 641px) and (prefers-reduced-motion: no-preference) {
+    html:not(.noanim) .aurora-chips {
+        min-height: 210px;
+    }
+}
+
+.aurora-chips.live {
+    overflow: hidden;
+}
+
+.aurora-chips.live .aurora-chip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+    white-space: nowrap;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: pan-y;
+    will-change: transform;
+    transition: color 0.25s, border-color 0.25s;
+}
+
+.aurora-chips.live .aurora-chip:active {
+    cursor: grabbing;
 }
 
 .aurora-chip {
@@ -2005,7 +2485,7 @@ html:not(.light) .aurora-article-svg {
     align-items: center;
     gap: 9px;
     color: var(--aurora-muted);
-    margin-top: 22px;
+    margin-top: 20px;
     font-size: 0.92rem;
 }
 
@@ -2621,21 +3101,6 @@ body.aurora :focus-visible {
 
 /* --- keyframes --- */
 
-@keyframes flux-sweep {
-    to {
-        background-position: 300% 0;
-    }
-}
-
-@keyframes flux-glow {
-    0%, 100% {
-        filter: drop-shadow(0 0 28px rgba(141, 192, 235, 0.40));
-    }
-    50% {
-        filter: drop-shadow(0 0 48px rgba(79, 208, 181, 0.45));
-    }
-}
-
 @keyframes halo {
     0%, 100% {
         opacity: 0.7;
@@ -2834,8 +3299,6 @@ body.aurora :focus-visible {
         opacity: 1;
         transform: none;
     }
-    .aurora-title em,
-    .aurora-sec-head h2,
     .aurora-mtrack,
     .aurora-hero::before,
     .aurora-eyebrow .dot,
@@ -2863,8 +3326,6 @@ html.noanim .aurora-reveal {
     transform: none;
 }
 
-html.noanim .aurora-title em,
-html.noanim .aurora-sec-head h2,
 html.noanim .aurora-mtrack,
 html.noanim .aurora-hero::before,
 html.noanim .aurora-eyebrow .dot,
@@ -2973,23 +3434,6 @@ html.light .aurora-progress .bar {
 /* Hero halo */
 html.light .aurora-hero::before {
     background: radial-gradient(closest-side, rgba(52, 104, 156, 0.10), transparent 70%);
-}
-
-/* Hero cursor spotlight */
-html.light .aurora-hero::after {
-    background: radial-gradient(
-        480px circle at var(--spot-x, 50%) var(--spot-y, 46%),
-        rgba(52, 104, 156, 0.09),
-        transparent 65%
-    );
-}
-
-/* Hero title accent: glow pulse reads pastel on light; keep sweep + entrance, calm the glow */
-html.light .aurora-title em {
-    filter: drop-shadow(0 0 24px rgba(52, 104, 156, 0.30));
-    animation:
-        aurora-em-in 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.45s backwards,
-        flux-sweep 5s linear infinite;
 }
 
 /* Cursor */
@@ -3378,4 +3822,544 @@ html.noanim .aurora-voice-stage {
     .aurora-voice-stage {
         animation: none;
     }
+}
+
+/* --- phones: home, projects and writing as a plain CV ---
+   One left-aligned column of text and hairlines. The boxes, glows and backdrop
+   of the wide layout go; the letters of the title still drop in and hop. */
+
+@media (max-width: 640px) {
+    html.reading :is(.aurora-canvas, .aurora-grain, .aurora-vignette) {
+        display: none;
+    }
+    html.light.reading body.aurora {
+        background-image: none;
+    }
+
+    /* The bar holds the name and theme and scrolls away with the page... */
+    html .aurora-nav {
+        position: absolute;
+        padding: 16px 20px 0;
+        background: none;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+    .aurora-nav .aurora-brand-txt {
+        display: flex;
+    }
+    html .aurora-nav .aurora-avatar {
+        width: 40px;
+        height: 40px;
+        box-shadow: none;
+    }
+    /* ...and the menu floats within reach of a thumb. */
+    .aurora-nav .aurora-nav-links {
+        position: fixed;
+        left: 50%;
+        bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+        transform: translateX(-50%);
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0;
+        width: min(304px, calc(100vw - 40px));
+        padding: 5px;
+        border-color: var(--aurora-line2);
+        background: color-mix(in srgb, var(--aurora-bg2) 82%, transparent);
+        backdrop-filter: blur(18px) saturate(1.4);
+        -webkit-backdrop-filter: blur(18px) saturate(1.4);
+        box-shadow: 0 10px 34px rgba(0, 0, 0, 0.28);
+    }
+    .aurora-nav .aurora-nav-links a,
+    .aurora-nav .aurora-nav-links a[aria-current="page"] {
+        position: relative;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0;
+        background: none;
+        box-shadow: none;
+        font-size: 0.92rem;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .aurora-nav .aurora-nav-links a[aria-current="page"] {
+        color: var(--aurora-bg);
+    }
+    .aurora-nav .aurora-nav-links a:active span {
+        transform: scale(0.92);
+    }
+    .aurora-nav-links a span {
+        transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+    }
+    .aurora-nav-marker {
+        position: absolute;
+        top: 5px;
+        bottom: 5px;
+        left: 5px;
+        display: block;
+        width: calc((100% - 10px) / 3);
+        border-radius: 999px;
+        background: var(--aurora-text);
+        transform: translateX(calc(var(--at) * 100%));
+        transition: transform 0.55s cubic-bezier(0.34, 1.4, 0.5, 1), opacity 0.2s;
+    }
+    .aurora-nav-marker.off {
+        opacity: 0;
+    }
+    /* Room for the menu below the last line of every page, and below whatever
+       the keyboard moves to. */
+    html,
+    .aurora-pane-scroll {
+        scroll-padding-bottom: 96px;
+    }
+    .aurora-footer {
+        padding-bottom: 116px;
+    }
+    .aurora-pane,
+    .aurora-pane-scroll {
+        height: calc(100dvh - var(--aurora-nav-h));
+    }
+    .aurora-pane-scroll {
+        padding-bottom: 96px;
+    }
+
+    .aurora-cv.aurora-page-shell {
+        padding: 0 20px;
+    }
+    .aurora-cv .aurora-page-head {
+        padding: calc(var(--aurora-nav-h) + 34px) 0 0;
+    }
+    .aurora-cv .aurora-page-head h1 {
+        font-size: 12.2vw;
+        white-space: nowrap;
+    }
+    .aurora-cv .aurora-filters,
+    .aurora-cv .aurora-skel-tools {
+        display: none;
+    }
+
+    /* One entry per row: the year, the title, and an arrow to say it opens. */
+    .aurora-cv .aurora-grid,
+    .aurora-cv .aurora-posts,
+    .aurora-cv .aurora-apps-grid {
+        display: block;
+        padding-bottom: 0 !important;
+        border-bottom: 1px solid var(--aurora-line);
+    }
+    .aurora-cv .aurora-posts {
+        margin-top: 28px;
+    }
+    html .aurora-cv .aurora-card,
+    .aurora-cv .aurora-post > a {
+        position: relative;
+        display: grid;
+        grid-template-columns: 44px 1fr;
+        gap: 12px;
+        min-height: 0;
+        padding: 13px 0;
+        overflow: visible;
+        border: 0;
+        border-top: 1px solid var(--aurora-line);
+        border-radius: 0;
+        background: none;
+        backdrop-filter: none;
+        box-shadow: none;
+        transform: none;
+    }
+    .aurora-cv :is(.aurora-card :is(.media, .top, .blurb, .card-foot), .aurora-post-media, .aurora-post-tags) {
+        display: none;
+    }
+    .aurora-cv .row-yr {
+        display: block;
+        padding-top: 2px;
+        color: var(--aurora-muted);
+        font-family: var(--aurora-mono);
+        font-size: 0.85rem;
+    }
+    .aurora-cv .aurora-post-text {
+        margin: 0;
+        padding: 0;
+    }
+    .aurora-cv .aurora-card h3,
+    .aurora-cv .aurora-card .media ~ h3,
+    .aurora-cv .aurora-post h3 {
+        grid-column: 2;
+        display: block;
+        margin: 0;
+        padding-right: 40px;
+        color: var(--aurora-text);
+        font-family: var(--aurora-sans);
+        font-size: 1rem;
+        font-weight: 500;
+        line-height: 1.4;
+        letter-spacing: 0;
+    }
+    .aurora-cv .aurora-card::after,
+    .aurora-cv .aurora-post > a::after {
+        content: "→";
+        position: absolute;
+        inset: 13px 3px auto auto;
+        background: none;
+        color: var(--aurora-muted);
+        line-height: 1.4;
+        opacity: 1;
+        transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+    }
+    .aurora-cv .aurora-card:active::after,
+    .aurora-cv .aurora-post > a:active::after {
+        transform: translateX(5px);
+    }
+
+    .aurora-cv .aurora-apps {
+        padding: 30px 0 34px;
+    }
+    .aurora-cv .aurora-apps-grid li {
+        display: block;
+        border-top: 1px solid var(--aurora-line);
+    }
+    html .aurora-cv .aurora-apps-card {
+        padding: 12px 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        backdrop-filter: none;
+    }
+    .aurora-cv :is(.aurora-apps-stage, .aurora-apps-icon, .aurora-apps-desc, .aurora-apps-platforms) {
+        display: none;
+    }
+    .aurora-cv .aurora-apps-body {
+        gap: 0;
+        padding: 0;
+    }
+    .aurora-cv .aurora-apps-top {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 0 12px;
+    }
+    .aurora-cv .aurora-apps-name {
+        font-size: 1rem;
+        font-weight: 500;
+    }
+    .aurora-cv .aurora-apps-blurb {
+        grid-row: 2;
+    }
+    .aurora-cv .aurora-apps-open {
+        grid-row: 1 / span 2;
+        grid-column: 2;
+        justify-content: flex-end;
+    }
+    .aurora-cv .aurora-apps-foot {
+        justify-content: flex-start;
+        margin: 0;
+    }
+    .aurora-cv .aurora-apps-link {
+        margin: 0;
+        line-height: 44px;
+    }
+
+    /* The titles are one line here. */
+    .aurora-cv .aurora-page-head > .aurora-skel:not(:nth-child(2)) {
+        display: none;
+    }
+    .aurora-cv .aurora-skel-rows {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 28px;
+        margin-top: 32px;
+        border: 0;
+    }
+    .aurora-cv .aurora-skel-rows > .aurora-skel {
+        height: 19px !important;
+        border-radius: 6px !important;
+    }
+    .aurora-cv .aurora-skel-rows .aspect-square {
+        display: none;
+    }
+    .aurora-cv .aurora-skel-rows .mt-4 {
+        margin: 0;
+    }
+
+    .aurora-home .aurora-hero {
+        display: block;
+        min-height: 0;
+        padding: calc(var(--aurora-nav-h) + 34px) 20px 8px;
+        text-align: left;
+    }
+    .aurora-home .aurora-hero::before,
+    .aurora-home .aurora-scrollcue {
+        display: none;
+    }
+    .aurora-home .aurora-hero-inner {
+        padding-top: 0;
+        animation: none;
+    }
+    .aurora-home .aurora-title {
+        font-size: 12.2vw;
+        white-space: nowrap;
+    }
+    .aurora-home .aurora-title br {
+        display: none;
+    }
+    .aurora-home .aurora-title em {
+        margin-left: 0.2em;
+    }
+    .aurora-home .aurora-lede {
+        margin: 14px 0 0;
+        font-size: 1.05rem;
+    }
+
+    .aurora-cv-facts {
+        display: block;
+        margin: 26px 0 0;
+        border-bottom: 1px solid var(--aurora-line);
+    }
+    .aurora-cv-facts > div {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 45px;
+        border-top: 1px solid var(--aurora-line);
+    }
+    .aurora-cv-facts dt {
+        /* Same column as the years in the journey. */
+        flex: 0 0 44px;
+        color: var(--aurora-muted);
+        font-size: 0.9rem;
+    }
+    .aurora-cv-facts dd {
+        display: flex;
+        gap: 20px;
+        margin: 0;
+        color: var(--aurora-text);
+    }
+    .aurora-cv-facts a {
+        padding: 9px 0;
+        text-decoration: underline;
+        text-decoration-color: var(--aurora-line2);
+        text-underline-offset: 5px;
+    }
+
+    /* The two actions are links in the text here, not buttons. */
+    .aurora-home .aurora-cta-row {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        gap: 0 clamp(14px, 5vw, 24px);
+        margin-top: 10px;
+    }
+    html .aurora-home .aurora-cta-row .aurora-btn-group {
+        border: 0;
+        border-radius: 0;
+        background: none;
+        backdrop-filter: none;
+        box-shadow: none;
+        transform: none;
+    }
+    html .aurora-home .aurora-cta-row .aurora-btn.aurora-btn {
+        min-height: 44px;
+        height: 44px;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        backdrop-filter: none;
+        box-shadow: none;
+        color: var(--aurora-text);
+        font-size: 1rem;
+        font-weight: 400;
+        text-decoration: underline;
+        text-decoration-color: var(--aurora-line2);
+        text-underline-offset: 5px;
+        overflow: visible;
+        outline-offset: 2px;
+        transform: none;
+    }
+    html .aurora-home .aurora-cta-row .aurora-btn.primary::before,
+    .aurora-home .aurora-cta-row .arr {
+        display: none;
+    }
+    html .aurora-home .aurora-cta-row .aurora-btn.aurora-btn-voice {
+        width: 44px;
+        color: var(--aurora-muted);
+    }
+
+    .aurora-home .aurora-block {
+        padding: 32px 20px 0;
+        scroll-margin-top: var(--aurora-nav-h);
+    }
+    .aurora-cv .aurora-sec-head {
+        margin-bottom: 12px;
+        padding-top: 0;
+        border-top: 0;
+    }
+    .aurora-cv .aurora-sec-head .aurora-mono,
+    .aurora-home .aurora-bio p.aurora-bio-lead,
+    .aurora-home .aurora-bio-social,
+    .aurora-home .aurora-loc {
+        display: none;
+    }
+    .aurora-cv .aurora-sec-head h2,
+    .aurora-home .aurora-side-head h3,
+    .aurora-home .aurora-ama h2 {
+        margin: 0;
+        font-family: var(--aurora-serif);
+        font-size: 1.75rem;
+        line-height: 1.1;
+        letter-spacing: -0.01em;
+        text-transform: none;
+        color: var(--aurora-text);
+        background: none;
+        -webkit-text-fill-color: currentColor;
+    }
+
+    .aurora-home .aurora-about-grid {
+        gap: 32px;
+        padding: 0;
+    }
+    .aurora-home .aurora-bio p {
+        margin-bottom: 12px;
+        line-height: 1.55;
+    }
+    .aurora-home .aurora-side {
+        gap: 14px;
+    }
+    .aurora-home .aurora-side-card {
+        padding: 0;
+        border: 0;
+        background: none;
+        backdrop-filter: none;
+    }
+    .aurora-home .aurora-side-head {
+        margin-bottom: 12px;
+    }
+    .aurora-home .aurora-chips {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px 16px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+    .aurora-home .aurora-chip {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--aurora-text);
+        font-size: 1rem;
+        transform: none;
+    }
+    .aurora-home .aurora-side-apps {
+        padding: 10px 0;
+    }
+
+    .aurora-home .aurora-timeline {
+        padding: 0;
+        border-bottom: 1px solid var(--aurora-line);
+    }
+    .aurora-home .aurora-tl-item {
+        position: relative;
+        grid-template-columns: 44px 1fr;
+        gap: 12px;
+        padding: 13px 0;
+    }
+    .aurora-home .aurora-tl-year {
+        padding-top: 2px;
+        color: var(--aurora-muted);
+        font-size: 0.85rem;
+    }
+    .aurora-home .aurora-tl-item h3 {
+        margin: 0;
+        padding-right: 40px;
+        font-family: var(--aurora-sans);
+        font-size: 1rem;
+        font-weight: 500;
+        line-height: 1.4;
+    }
+    /* Above the row's own tap area, so a linked title still opens its link. */
+    .aurora-home .aurora-tl-item h3 a {
+        position: relative;
+        z-index: 1;
+        display: inline;
+    }
+    .aurora-home .aurora-tl-item h3 a svg {
+        display: inline;
+        width: 15px;
+        height: 15px;
+        /* No width of its own, so it never wraps to a line by itself. */
+        margin: 0 -19px 0 4px;
+        vertical-align: -1px;
+    }
+    .aurora-home .aurora-tl-toggle {
+        position: absolute;
+        top: 2px;
+        right: -12px;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        color: var(--aurora-muted);
+    }
+    /* The whole closed row is the button; once open, its text stays selectable. */
+    .aurora-home .aurora-tl-toggle[aria-expanded="false"]::before {
+        content: "";
+        position: absolute;
+        top: -2px;
+        right: 12px;
+        width: calc(100vw - 40px);
+        height: calc(100% + 4px);
+    }
+    .aurora-home .aurora-tl-toggle svg {
+        transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+    }
+    .aurora-home .aurora-tl-toggle[aria-expanded="true"] svg {
+        transform: rotate(45deg);
+    }
+    .aurora-home .aurora-tl-more {
+        display: none;
+        padding: 8px 0 6px;
+    }
+    .aurora-home .aurora-tl-more.open {
+        display: block;
+        animation: aurora-tl-open 0.3s ease-out;
+    }
+
+    .aurora-home .aurora-ama {
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        backdrop-filter: none;
+        overflow: visible;
+        text-align: left;
+    }
+    .aurora-home .aurora-ama::before,
+    .aurora-home .aurora-ama::after,
+    .aurora-home .aurora-ama .aurora-pill {
+        display: none;
+    }
+    .aurora-home .aurora-ama p {
+        margin: 8px 0 16px;
+    }
+    .aurora-home .aurora-ama-pills,
+    .aurora-home .aurora-ama-modeltabs-wrap {
+        justify-content: flex-start;
+    }
+}
+
+@keyframes aurora-tl-open {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .aurora-tl-more.open,
+    .aurora-nav-marker,
+    .aurora-nav-links a span {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+html.noanim :is(.aurora-tl-more.open, .aurora-nav-marker, .aurora-nav-links a span) {
+    animation: none !important;
+    transition: none !important;
 }

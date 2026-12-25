@@ -3,9 +3,11 @@
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import ShimmerImage from '@/components/ShimmerImage';
+import { useIsMobile } from '@/hooks/useIsMobile';
 import { cn } from '@/utils/helpers';
 import NewBadge from '@/components/PhotoCollection/New';
 import { isCollectionNew } from '@/utils/helpers';
+import { formatProjectDate } from '@/utils/projectIndex';
 
 interface WritingGridProps {
   posts: Post[];
@@ -42,10 +44,14 @@ const WritingGrid: React.FC<WritingGridProps> = ({ posts }) => {
   const toggleFilter = (filter: string) =>
     setActiveFilter(prev => (prev === filter ? null : filter));
 
+  // Phones hide the filter, so it does not apply there: one set before turning
+  // the phone upright would be stuck on.
+  const phone = useIsMobile(641);
+
   const filteredPosts = useMemo(() => posts.filter(post => {
-    if (!activeFilter) return true;
+    if (phone || !activeFilter) return true;
     return postCategories(post).includes(activeFilter);
-  }), [posts, activeFilter]);
+  }), [posts, activeFilter, phone]);
 
   return (
     <div className="w-full pb-[clamp(60px,10vh,120px)]">
@@ -73,15 +79,16 @@ const WritingGrid: React.FC<WritingGridProps> = ({ posts }) => {
         </div>
       )}
 
-      {/* Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+      {/* Grid; on phones a list of rows with just the year and the title */}
+      <div className="aurora-posts grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
         {filteredPosts.map((post) => (
-          <div key={post.slug} className="group">
+          <div key={post.slug} className="aurora-post group">
             <Link
               href={`/writing${post.url}`}
               className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-lav)] focus-visible:ring-offset-2"
             >
-              <div className="relative overflow-hidden bg-[var(--aurora-bg2)] aspect-square shadow-sm hover:shadow-md transition-shadow duration-300">
+              <span className="row-yr">{formatProjectDate(post)?.slice(-4)}</span>
+              <div className="aurora-post-media relative overflow-hidden bg-[var(--aurora-bg2)] aspect-square shadow-sm hover:shadow-md transition-shadow duration-300">
                 {post.image ? (
                   <ShimmerImage
                     src={post.image}
@@ -121,7 +128,7 @@ const WritingGrid: React.FC<WritingGridProps> = ({ posts }) => {
               </div>
 
               {/* Title below image */}
-              <div className="mt-4 px-1">
+              <div className="aurora-post-text mt-4 px-1">
                 <h3 className="text-[var(--aurora-text)] font-serif text-lg sm:text-xl line-clamp-2 group-hover:text-[var(--aurora-lav)] transition-colors duration-200 leading-snug">
                   {post.title}
                 </h3>
@@ -133,7 +140,7 @@ const WritingGrid: React.FC<WritingGridProps> = ({ posts }) => {
                   const hasMoreTags = tags.length > 2;
 
                   return (
-                    <div className="mt-3">
+                    <div className="aurora-post-tags mt-3">
                       <div className="flex items-center gap-2 flex-wrap">
                         {visibleTags.map((tag, index) => (
                           <button

@@ -1,9 +1,11 @@
 /**
  * Related-content matching.
  *
- * Tags live in two shapes in Contentful: `category` on collections and writings
- * is a comma-separated string, `tags` on case studies is already a list. Both
- * normalize to the same lowercase set so a project and an article can match.
+ * Entries are compared on what they are about: the words of their title, tags
+ * and text, each weighted by how rare it is across the site. A word most entries
+ * use ("AI") says little about any of them, so it hardly counts, while one that
+ * only a few share ("transcription") counts a lot. Articles and projects are
+ * compared the same way, so a project can lead to the article about building it.
  */
 
 export type RelatedKind = 'project' | 'case-study' | 'writing';
@@ -11,11 +13,25 @@ export type RelatedKind = 'project' | 'case-study' | 'writing';
 export interface RelatedItem {
     slug: string;
     title: string;
+    /** One line about the entry, where it has one. */
     subtitle?: string | null;
+    /** The entry's text, for matching and for the excerpt when it has no subtitle. */
+    text?: string | null;
     tags: string[];
     kind: RelatedKind;
     date?: string | null;
     isPublic?: boolean | null;
+    /** Reachable by its address, but left out of the site's own lists. */
+    unlisted?: boolean;
+}
+
+export interface RelatedMatch {
+    slug: string;
+    title: string;
+    kind: RelatedKind;
+    href: string;
+    excerpt?: string;
+    date?: string | null;
 }
 
 /** Splits a `category` string or passes a `tags` array through, trimmed and de-duped. */
@@ -35,71 +51,138 @@ export const normalizeTags = (input?: string | string[] | null): string[] => {
         });
 };
 
-const hrefFor = (item: RelatedItem) =>
-    item.kind === 'writing' ? `/writing/${item.slug}` : `/projects/${item.slug}`;
+/** The plain text of a Contentful rich text node, one line per block. */
+const plainText = (node: any): string => {
+    if (!node) return '';
+    if (node.nodeType === 'text') return node.value || '';
+    const inner = (node.content || []).map(plainText).join('');
+    return /^(paragraph|heading)/.test(node.nodeType) ? `${inner}\n` : inner;
+};
 
-export interface RelatedMatch extends RelatedItem {
-    href: string;
-    /** Tags this item has in common with the current one, in the current item's order. */
-    sharedTags: string[];
-}
+/** Project texts open with a few lines of facts and a heading, which say nothing about the subject. */
+const FACT_LINE = /^\s*((role|tech|when|year|period)\s*:.*|background\s*|link to presentation\s*)$/i;
+
+/** What a rich text document says, as running text. */
+export const proseOf = (document: any): string =>
+    plainText(document)
+        .split(/[\n\u2028]+/)
+        .filter(line => line.trim() && !FACT_LINE.test(line))
+        .join(' ');
+
+const isWriting = (item: { kind: RelatedKind }) => item.kind === 'writing';
+
+const hrefFor = (item: RelatedItem) => (isWriting(item) ? `/writing/${item.slug}` : `/projects/${item.slug}`);
+
+const EXCERPT = 150;
+
+const excerptOf = (item: RelatedItem): string | undefined => {
+    const text = (item.subtitle || item.text || '').replace(/\s+/g, ' ').trim();
+    if (text.length <= EXCERPT) return text || undefined;
+    return `${text.slice(0, EXCERPT).replace(/[\s,.;:–-]+\S*$/, '')}…`;
+};
+
+/**
+ * Words cut to a common stem, crudely: "accessible" and "accessibility" both
+ * become "accessib". Good enough to match on, never shown.
+ */
+const stems = (text: string): string[] =>
+    (text.toLowerCase().match(/[a-z0-9åäö]{2,}/g) || []).map(word => word.replace(/([^s])s$/, '$1').slice(0, 8));
+
+type Terms = Record<string, number>;
+
+/** What a word in the title or a tag adds, next to about 1 to 3 for one in the text. */
+const HEADLINE_WEIGHT = 3;
+/** Only the words that say most about an entry count, or long texts would match everything. */
+const KEYWORDS = 100;
+
+/** How much each word matters within one entry, before rarity is considered. */
+const termsOf = (item: RelatedItem): Terms => {
+    const counts: Terms = {};
+    stems(`${item.subtitle || ''} ${item.text || ''}`).forEach(s => {
+        counts[s] = (counts[s] || 0) + 1;
+    });
+    const terms: Terms = {};
+    Object.keys(counts).forEach(s => {
+        terms[s] = 1 + Math.log(counts[s]);
+    });
+    [item.title, item.tags.join(' ')].forEach(text =>
+        Array.from(new Set(stems(text))).forEach(s => {
+            terms[s] = (terms[s] || 0) + HEADLINE_WEIGHT;
+        })
+    );
+    return terms;
+};
+
+/** Cosine similarity: 0 for nothing in common, 1 for the same entry. */
+const similarity = (a: Terms, b: Terms): number => {
+    const size = (t: Terms) => Math.sqrt(Object.keys(t).reduce((sum, k) => sum + t[k] * t[k], 0));
+    const dot = Object.keys(a).reduce((sum, k) => sum + a[k] * (b[k] || 0), 0);
+    return dot / (size(a) * size(b) || 1);
+};
+
+/**
+ * How alike an article and a project must be to be suggested across sections.
+ * High enough that sharing some vocabulary (an article that explains something
+ * with a game, and a game) is not taken for sharing a subject.
+ */
+const CROSS_MIN = 0.24;
 
 interface FindRelatedOptions {
-    /** Max items returned. */
+    /** Max entries from the same section as the current one. */
     limit?: number;
     /** When false, items marked `isPublic: false` are dropped. */
     includePrivate?: boolean;
-    /**
-     * Backfill with the most recent items when too few share a tag, so the
-     * section never renders half-empty. Off by default.
-     */
-    fillWithRecent?: boolean;
 }
 
 /**
- * Ranks `candidates` by how many tags they share with `current`.
- *
- * Ties break on recency, then title, so the order is stable between builds
- * rather than following whatever order Contentful returned.
+ * The entries most like `current`: up to `limit` from its own section, led by
+ * one from the other section when that is clearly about the same thing.
  */
 export const findRelated = (
-    current: { slug: string; tags: string[]; kind?: RelatedKind },
-    candidates: RelatedItem[],
-    { limit = 3, includePrivate = false, fillWithRecent = false }: FindRelatedOptions = {}
+    current: { slug: string; kind: RelatedKind },
+    items: RelatedItem[],
+    { limit = 3, includePrivate = false }: FindRelatedOptions = {}
 ): RelatedMatch[] => {
-    const currentTags = current.tags.map(tag => tag.toLowerCase());
-    const currentTagSet = new Set(currentTags);
+    const isCurrent = (item: RelatedItem) => item.slug === current.slug && isWriting(item) === isWriting(current);
+    const pool = items.filter(
+        item => item?.slug && (isCurrent(item) || (!item.unlisted && (includePrivate || item.isPublic !== false)))
+    );
+    const at = pool.findIndex(isCurrent);
+    if (at < 0) return [];
 
-    const time = (item: RelatedItem) => (item.date ? new Date(item.date).getTime() : 0);
-
-    const eligible = candidates.filter(item => {
-        if (!item?.slug || item.slug === current.slug) return false;
-        if (!includePrivate && item.isPublic === false) return false;
-        return true;
+    const terms = pool.map(termsOf);
+    const usedBy: Terms = {};
+    terms.forEach(t => Object.keys(t).forEach(k => {
+        usedBy[k] = (usedBy[k] || 0) + 1;
+    }));
+    const keywords = terms.map(t => {
+        const weighted: [string, number][] = Object.keys(t)
+            // A word only one entry uses cannot match anything, only dilute the rest.
+            .filter(k => usedBy[k] > 1)
+            .map(k => [k, t[k] * Math.log(pool.length / usedBy[k])]);
+        const top: Terms = {};
+        weighted.sort((a, b) => b[1] - a[1]).slice(0, KEYWORDS).forEach(([k, weight]) => {
+            top[k] = weight;
+        });
+        return top;
     });
 
-    const scored = eligible
-        .map(item => {
-            const sharedTags = item.tags.filter(tag => currentTagSet.has(tag.toLowerCase()));
-            return { ...item, href: hrefFor(item), sharedTags };
-        })
-        .filter(item => item.sharedTags.length > 0)
-        .sort(
-            (a, b) =>
-                b.sharedTags.length - a.sharedTags.length ||
-                time(b) - time(a) ||
-                a.title.localeCompare(b.title)
-        );
+    const time = (item: RelatedItem) => (item.date ? new Date(item.date).getTime() : 0);
+    const ranked = pool
+        .map((item, i) => ({ item, score: i === at ? 0 : similarity(keywords[at], keywords[i]) }))
+        .filter(({ score }) => score > 0)
+        // Ties break on recency, then title, so the order is stable between builds.
+        .sort((a, b) => b.score - a.score || time(b.item) - time(a.item) || a.item.title.localeCompare(b.item.title));
 
-    if (!fillWithRecent || scored.length >= limit) {
-        return scored.slice(0, limit);
-    }
+    const same = ranked.filter(({ item }) => isWriting(item) === isWriting(current)).slice(0, limit);
+    const other = ranked.filter(({ item, score }) => isWriting(item) !== isWriting(current) && score >= CROSS_MIN);
 
-    const taken = new Set(scored.map(item => item.slug));
-    const recent = eligible
-        .filter(item => !taken.has(item.slug))
-        .sort((a, b) => time(b) - time(a) || a.title.localeCompare(b.title))
-        .map(item => ({ ...item, href: hrefFor(item), sharedTags: [] as string[] }));
-
-    return [...scored, ...recent].slice(0, limit);
+    return [...other.slice(0, 1), ...same].map(({ item }) => ({
+        slug: item.slug,
+        title: item.title,
+        kind: item.kind,
+        href: hrefFor(item),
+        excerpt: excerptOf(item),
+        date: item.date
+    }));
 };

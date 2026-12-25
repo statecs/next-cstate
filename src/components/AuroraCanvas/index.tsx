@@ -3,8 +3,10 @@
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 
-// Articles and case studies are for reading, so the backdrop steps back there.
-const READING_ROUTE = /^\/(writing|projects)(\/|$)/;
+// Also decides where phones get no backdrop at all, see AuroraBackground.
+// The backdrop steps back wherever something else deserves the attention: the
+// playful title and skills on the home page, and articles and case studies.
+export const READING_ROUTE = /^\/(home|writing|projects)?(\/|$)/;
 
 // Dark theme: ice blue / steel / teal / slate — cool aurora, no lavender/pink
 export const STOPS_DARK: Array<[number, number, number]> = [

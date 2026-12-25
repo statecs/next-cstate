@@ -7,7 +7,7 @@ import config from '@/utils/config';
 import {fetchAllCollections, fetchAllCaseStudies, fetchCaseStudy, fetchCollection, fetchCollectionNavigation, fetchRelatedIndex} from '@/utils/contentful';
 import {buildProjectIndex, formatProjectDate, projectNumber} from '@/utils/projectIndex';
 import {getCollectionSeo} from '@/utils/helpers';
-import {findRelated, normalizeTags} from '@/utils/related';
+import {findRelated} from '@/utils/related';
 import RelatedPosts from '@/components/RelatedPosts';
 import BackLink from '@/components/BackLink';
 import { ScrollArea } from '@/components/SideMenu/ScrollArea';
@@ -48,10 +48,9 @@ const CollectionPage = async (props: Props) => {
             redirect(`${baseUrl}/api/auth/login?post_login_redirect_url=${baseUrl}/projects`);
         }
 
-        const {projects} = await fetchRelatedIndex(isDraftModeEnabled);
         const related = findRelated(
-            {slug: caseStudy.slug, tags: normalizeTags(caseStudy.tags)},
-            projects,
+            {slug: caseStudy.slug, kind: 'case-study'},
+            await fetchRelatedIndex(isDraftModeEnabled),
             {includePrivate: authStatus}
         );
 
@@ -63,7 +62,7 @@ const CollectionPage = async (props: Props) => {
         return (
             <CaseStudyPage
                 caseStudy={caseStudy}
-                related={<RelatedPosts items={related} heading="Related work" />}
+                related={<RelatedPosts items={related} from="projects" />}
                 indexNumber={number}
             />
         );
@@ -74,15 +73,14 @@ const CollectionPage = async (props: Props) => {
         redirect(`${baseUrl}/api/auth/login?post_login_redirect_url=${baseUrl}/projects`);
     }
 
-    const {projects} = await fetchRelatedIndex(isDraftModeEnabled);
     const relatedProjects = (
         <RelatedPosts
             items={findRelated(
-                {slug: collection.slug, tags: normalizeTags(collection.category)},
-                projects,
+                {slug: collection.slug, kind: 'project'},
+                await fetchRelatedIndex(isDraftModeEnabled),
                 {includePrivate: authStatus}
             )}
-            heading="Related work"
+            from="projects"
         />
     );
 
@@ -156,7 +154,7 @@ const CollectionPage = async (props: Props) => {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/10" />
                 <div className="absolute inset-0 flex flex-col justify-end p-5">
-                    <h1
+                    <h1 suppressHydrationWarning
                         className="font-serif leading-[0.88] tracking-[-0.04em] text-white"
                         style={{ fontSize: 'clamp(28px, 8vw, 52px)' }}
                     >

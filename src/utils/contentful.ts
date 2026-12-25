@@ -1,7 +1,7 @@
 import {cache} from 'react';
 import 'server-only';
 import {readCache, writeCache, generateCacheKey} from './cache';
-import {normalizeTags, type RelatedItem} from './related';
+import {normalizeTags, proseOf, type RelatedItem} from './related';
 
 /**
  * Fetch from Contentful GraphQL API
@@ -950,14 +950,15 @@ export const fetchCaseStudiesForSitemap = async (): Promise<CaseStudy[]> => {
 
 
 /**
- * Slim index of everything that can be suggested as related reading.
+ * Slim index of everything that can be suggested as related reading, with the
+ * text of each entry: suggestions are matched on what it says (see related.ts).
  *
  * Deliberately not built on fetchAllCollections/fetchAllWritings — those pull
  * up to 50 photos per entry, which is far more payload than a link needs.
  */
 export const fetchRelatedIndex = async (
     preview: boolean = false
-): Promise<{projects: RelatedItem[]; writings: RelatedItem[]}> => {
+): Promise<RelatedItem[]> => {
     const query = `query {
         collectionCollection(
             limit: 50,
@@ -972,6 +973,9 @@ export const fetchRelatedIndex = async (
                 category
                 date
                 isPublic
+                description {
+                    json
+                }
             }
         }
         caseStudyCollection(limit: 50, preview: ${preview ? 'true' : 'false'}) {
@@ -981,6 +985,11 @@ export const fetchRelatedIndex = async (
                 subtitle
                 tags
                 isPublic
+                seoDescription
+                backgroundHeading
+                backgroundBody
+                resultsHeading
+                resultsSummary
                 sys {
                     firstPublishedAt
                 }
@@ -999,10 +1008,20 @@ export const fetchRelatedIndex = async (
                 date
                 isPublic
                 isMembersOnly
+                description {
+                    json
+                }
             }
         }
     }`;
-    const response: any = await fetchContent(query, preview, 'relatedIndex');
+    // Both lists are already warm: the layout around these pages asks for one of them.
+    const [response, projectLinks, writingLinks]: [any, Link[], Link[]] = await Promise.all([
+        fetchContent(query, preview, 'relatedIndex'),
+        fetchCollectionNavigation(),
+        fetchWritingNavigation()
+    ]);
+    const unlisted = (links: Link[], slug: string) =>
+        links.length > 0 && !links.some(link => link.url === `/${slug}`);
 
     const collections: RelatedItem[] = (
         response?.data?.collectionCollection?.items || []
@@ -1010,10 +1029,12 @@ export const fetchRelatedIndex = async (
         slug: item.slug,
         title: item.title,
         subtitle: item.subtitle ?? null,
+        text: proseOf(item.description?.json),
         tags: normalizeTags(item.category),
         kind: 'project' as const,
         date: item.date ?? null,
-        isPublic: item.isPublic
+        isPublic: item.isPublic,
+        unlisted: unlisted(projectLinks, item.slug)
     }));
 
     const caseStudies: RelatedItem[] = (
@@ -1022,6 +1043,9 @@ export const fetchRelatedIndex = async (
         slug: item.slug,
         title: item.title,
         subtitle: item.subtitle ?? null,
+        text: [item.seoDescription, item.backgroundHeading, item.backgroundBody, item.resultsHeading, item.resultsSummary]
+            .filter(Boolean)
+            .join(' '),
         tags: normalizeTags(item.tags),
         kind: 'case-study' as const,
         date: item.sys?.firstPublishedAt ?? null,
@@ -1033,16 +1057,15 @@ export const fetchRelatedIndex = async (
     ).map((item: any) => ({
         slug: item.slug,
         title: item.title,
+        text: proseOf(item.description?.json),
         tags: normalizeTags(item.category),
         kind: 'writing' as const,
         date: item.date ?? null,
         // Members-only posts bounce straight to a paywall redirect, so they are
         // no more linkable here than a private one.
-        isPublic: item.isPublic === false || item.isMembersOnly === true ? false : item.isPublic
+        isPublic: item.isPublic === false || item.isMembersOnly === true ? false : item.isPublic,
+        unlisted: unlisted(writingLinks, item.slug)
     }));
 
-    return {
-        projects: [...collections, ...caseStudies],
-        writings
-    };
+    return [...collections, ...caseStudies, ...writings];
 };
