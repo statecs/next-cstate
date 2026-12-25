@@ -74,7 +74,7 @@ export const CollectionPageServer: React.FC<Props> = ({
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/10" />
             <div className="absolute inset-0 flex flex-col justify-end p-5">
-              <h1
+              <h1 suppressHydrationWarning
                 className="font-serif leading-[0.88] tracking-[-0.04em] text-white"
                 style={{ fontSize: 'clamp(28px, 8vw, 52px)' }}
               >
@@ -97,7 +97,7 @@ export const CollectionPageServer: React.FC<Props> = ({
                 <span>§ 01{' — '}{collection.title}</span>
                 {collection.date && <span>{formatDate(collection.date)}</span>}
               </div>
-              <h1
+              <h1 suppressHydrationWarning
                 className="font-serif leading-[0.86] tracking-[-0.045em] text-[var(--aurora-text)] mb-6"
                 style={{ fontSize: 'clamp(36px, 7vw, 100px)' }}
               >
