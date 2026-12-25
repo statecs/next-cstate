@@ -15,12 +15,15 @@ export interface RelatedItem {
     title: string;
     /** One line about the entry, where it has one. */
     subtitle?: string | null;
-    /** The entry's text, for matching and for the excerpt when it has no subtitle. */
+    /** The entry's text. Only for matching: some of it may not be meant for show. */
     text?: string | null;
+    /** What a suggestion shows when the entry has no subtitle. */
+    preview?: string | null;
     tags: string[];
     kind: RelatedKind;
     date?: string | null;
     isPublic?: boolean | null;
+    membersOnly?: boolean;
     /** Reachable by its address, but left out of the site's own lists. */
     unlisted?: boolean;
 }
@@ -63,11 +66,62 @@ const plainText = (node: any): string => {
 const FACT_LINE = /^\s*((role|tech|when|year|period)\s*:.*|background\s*|link to presentation\s*)$/i;
 
 /** What a rich text document says, as running text. */
-export const proseOf = (document: any): string =>
+const proseOf = (document: any): string =>
     plainText(document)
         .split(/[\n\u2028]+/)
         .filter(line => line.trim() && !FACT_LINE.test(line))
         .join(' ');
+
+/* Contentful entries as the matcher needs them, from the index or from the page itself. */
+
+export const projectItem = (entry: any): RelatedItem => {
+    const text = proseOf(entry.description?.json);
+    return {
+        slug: entry.slug,
+        title: entry.title,
+        subtitle: entry.subtitle ?? null,
+        text,
+        // The project's own page leaves its text out too when this is off.
+        preview: entry.showDescription ? text : null,
+        tags: normalizeTags(entry.category),
+        kind: 'project',
+        date: entry.date ?? null,
+        isPublic: entry.isPublic
+    };
+};
+
+export const caseStudyItem = (entry: any): RelatedItem => {
+    const text = [entry.seoDescription, entry.backgroundHeading, entry.backgroundBody, entry.resultsHeading, entry.resultsSummary]
+        .filter(Boolean)
+        .join(' ');
+    return {
+        slug: entry.slug,
+        title: entry.title,
+        subtitle: entry.subtitle ?? null,
+        text,
+        preview: text,
+        tags: normalizeTags(entry.tags),
+        kind: 'case-study',
+        date: entry.sys?.firstPublishedAt ?? null,
+        isPublic: entry.isPublic
+    };
+};
+
+export const writingItem = (entry: any): RelatedItem => {
+    const text = proseOf(entry.description?.json);
+    return {
+        slug: entry.slug,
+        title: entry.title,
+        text,
+        preview: entry.showDescription ? text : null,
+        tags: normalizeTags(entry.category),
+        kind: 'writing',
+        date: entry.date ?? null,
+        // An article left unmarked asks for a login, unlike a project.
+        isPublic: entry.isPublic === true,
+        membersOnly: entry.isMembersOnly === true
+    };
+};
 
 const isWriting = (item: { kind: RelatedKind }) => item.kind === 'writing';
 
@@ -76,7 +130,7 @@ const hrefFor = (item: RelatedItem) => (isWriting(item) ? `/writing/${item.slug}
 const EXCERPT = 150;
 
 const excerptOf = (item: RelatedItem): string | undefined => {
-    const text = (item.subtitle || item.text || '').replace(/\s+/g, ' ').trim();
+    const text = (item.subtitle || item.preview || '').replace(/\s+/g, ' ').trim();
     if (text.length <= EXCERPT) return text || undefined;
     return `${text.slice(0, EXCERPT).replace(/[\s,.;:–-]+\S*$/, '')}…`;
 };
@@ -130,25 +184,28 @@ const CROSS_MIN = 0.24;
 interface FindRelatedOptions {
     /** Max entries from the same section as the current one. */
     limit?: number;
-    /** When false, items marked `isPublic: false` are dropped. */
+    /** For signed-in readers. When false, items marked `isPublic: false` are dropped. */
     includePrivate?: boolean;
 }
 
 /**
  * The entries most like `current`: up to `limit` from its own section, led by
  * one from the other section when that is clearly about the same thing.
+ *
+ * Members-only entries are never suggested. A suggestion quotes the text, and
+ * being signed in does not make a reader a member.
  */
 export const findRelated = (
-    current: { slug: string; kind: RelatedKind },
+    current: RelatedItem,
     items: RelatedItem[],
     { limit = 3, includePrivate = false }: FindRelatedOptions = {}
 ): RelatedMatch[] => {
     const isCurrent = (item: RelatedItem) => item.slug === current.slug && isWriting(item) === isWriting(current);
-    const pool = items.filter(
-        item => item?.slug && (isCurrent(item) || (!item.unlisted && (includePrivate || item.isPublic !== false)))
-    );
-    const at = pool.findIndex(isCurrent);
-    if (at < 0) return [];
+    const maySuggest = (item: RelatedItem) =>
+        item.slug && !isCurrent(item) && !item.unlisted && !item.membersOnly &&
+        (includePrivate || item.isPublic !== false);
+    // The current entry comes from its page: the index may be older, or not reach back to it.
+    const pool = [current, ...items.filter(maySuggest)];
 
     const terms = pool.map(termsOf);
     const usedBy: Terms = {};
@@ -169,7 +226,7 @@ export const findRelated = (
 
     const time = (item: RelatedItem) => (item.date ? new Date(item.date).getTime() : 0);
     const ranked = pool
-        .map((item, i) => ({ item, score: i === at ? 0 : similarity(keywords[at], keywords[i]) }))
+        .map((item, i) => ({ item, score: i === 0 ? 0 : similarity(keywords[0], keywords[i]) }))
         .filter(({ score }) => score > 0)
         // Ties break on recency, then title, so the order is stable between builds.
         .sort((a, b) => b.score - a.score || time(b.item) - time(a.item) || a.item.title.localeCompare(b.item.title));

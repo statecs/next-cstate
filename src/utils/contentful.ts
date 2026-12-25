@@ -1,7 +1,7 @@
 import {cache} from 'react';
 import 'server-only';
 import {readCache, writeCache, generateCacheKey} from './cache';
-import {normalizeTags, proseOf, type RelatedItem} from './related';
+import {caseStudyItem, projectItem, writingItem, type RelatedItem} from './related';
 
 /**
  * Fetch from Contentful GraphQL API
@@ -973,6 +973,7 @@ export const fetchRelatedIndex = async (
                 category
                 date
                 isPublic
+                showDescription
                 description {
                     json
                 }
@@ -1008,64 +1009,32 @@ export const fetchRelatedIndex = async (
                 date
                 isPublic
                 isMembersOnly
+                showDescription
                 description {
                     json
                 }
             }
         }
     }`;
+    // Suggestions are an extra. Whatever fails to load is left out, and the page still renders.
+    const without = <T,>(fallback: T) => (error: unknown): T => {
+        console.error('[Related]', error);
+        return fallback;
+    };
     // Both lists are already warm: the layout around these pages asks for one of them.
     const [response, projectLinks, writingLinks]: [any, Link[], Link[]] = await Promise.all([
-        fetchContent(query, preview, 'relatedIndex'),
-        fetchCollectionNavigation(),
-        fetchWritingNavigation()
+        fetchContent(query, preview, 'relatedIndex').catch(without(null)),
+        fetchCollectionNavigation().catch(without<Link[]>([])),
+        fetchWritingNavigation().catch(without<Link[]>([]))
     ]);
-    const unlisted = (links: Link[], slug: string) =>
-        links.length > 0 && !links.some(link => link.url === `/${slug}`);
+    // An empty list lists nothing, so nothing from that section is suggested.
+    const unlisted = (links: Link[], slug: string) => !links.some(link => link.url === `/${slug}`);
 
-    const collections: RelatedItem[] = (
-        response?.data?.collectionCollection?.items || []
-    ).map((item: any) => ({
-        slug: item.slug,
-        title: item.title,
-        subtitle: item.subtitle ?? null,
-        text: proseOf(item.description?.json),
-        tags: normalizeTags(item.category),
-        kind: 'project' as const,
-        date: item.date ?? null,
-        isPublic: item.isPublic,
-        unlisted: unlisted(projectLinks, item.slug)
-    }));
-
-    const caseStudies: RelatedItem[] = (
-        response?.data?.caseStudyCollection?.items || []
-    ).map((item: any) => ({
-        slug: item.slug,
-        title: item.title,
-        subtitle: item.subtitle ?? null,
-        text: [item.seoDescription, item.backgroundHeading, item.backgroundBody, item.resultsHeading, item.resultsSummary]
-            .filter(Boolean)
-            .join(' '),
-        tags: normalizeTags(item.tags),
-        kind: 'case-study' as const,
-        date: item.sys?.firstPublishedAt ?? null,
-        isPublic: item.isPublic
-    }));
-
-    const writings: RelatedItem[] = (
-        response?.data?.writingCollection?.items || []
-    ).map((item: any) => ({
-        slug: item.slug,
-        title: item.title,
-        text: proseOf(item.description?.json),
-        tags: normalizeTags(item.category),
-        kind: 'writing' as const,
-        date: item.date ?? null,
-        // Members-only posts bounce straight to a paywall redirect, so they are
-        // no more linkable here than a private one.
-        isPublic: item.isPublic === false || item.isMembersOnly === true ? false : item.isPublic,
-        unlisted: unlisted(writingLinks, item.slug)
-    }));
+    const collections: RelatedItem[] = (response?.data?.collectionCollection?.items || [])
+        .map((item: any) => ({...projectItem(item), unlisted: unlisted(projectLinks, item.slug)}));
+    const caseStudies: RelatedItem[] = (response?.data?.caseStudyCollection?.items || []).map(caseStudyItem);
+    const writings: RelatedItem[] = (response?.data?.writingCollection?.items || [])
+        .map((item: any) => ({...writingItem(item), unlisted: unlisted(writingLinks, item.slug)}));
 
     return [...collections, ...caseStudies, ...writings];
 };

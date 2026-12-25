@@ -7,7 +7,7 @@ import config from '@/utils/config';
 import {fetchAllCollections, fetchAllCaseStudies, fetchCaseStudy, fetchCollection, fetchCollectionNavigation, fetchRelatedIndex} from '@/utils/contentful';
 import {buildProjectIndex, formatProjectDate, projectNumber} from '@/utils/projectIndex';
 import {getCollectionSeo} from '@/utils/helpers';
-import {findRelated} from '@/utils/related';
+import {caseStudyItem, findRelated, projectItem} from '@/utils/related';
 import RelatedPosts from '@/components/RelatedPosts';
 import BackLink from '@/components/BackLink';
 import { ScrollArea } from '@/components/SideMenu/ScrollArea';
@@ -49,7 +49,7 @@ const CollectionPage = async (props: Props) => {
         }
 
         const related = findRelated(
-            {slug: caseStudy.slug, kind: 'case-study'},
+            caseStudyItem(caseStudy),
             await fetchRelatedIndex(isDraftModeEnabled),
             {includePrivate: authStatus}
         );
@@ -76,7 +76,7 @@ const CollectionPage = async (props: Props) => {
     const relatedProjects = (
         <RelatedPosts
             items={findRelated(
-                {slug: collection.slug, kind: 'project'},
+                projectItem(collection),
                 await fetchRelatedIndex(isDraftModeEnabled),
                 {includePrivate: authStatus}
             )}
