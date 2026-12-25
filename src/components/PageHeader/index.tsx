@@ -216,7 +216,7 @@ const renderOptions = {
                 content.marks?.some(mark => mark.type === 'code'))) {
               // Spaced like a paragraph, but not one: a <p> cannot hold a code block,
               // and React redraws the whole article when the browser moves it out.
-              return <div className="mb-4 text-[var(--aurora-text)] lg:mb-5 lg:leading-relaxed">
+              return <div className="mb-4 text-[var(--aurora-text)] lg:mb-5 lg:leading-relaxed [li>&]:mb-0">
                 {node.content.map((content, i) => {
                   if (content.marks?.some(mark => mark.type === 'code')) {
                     return <CodeBlock key={i} text={content.value || ''} />;

@@ -242,22 +242,25 @@ const AuroraTitle: React.FC<AuroraTitleProps> = ({ greeting, name }) => {
 
         const phone = matchMedia('(max-width: 640px)');
         const onScroll = () => {
-            // On phones the title heads a CV and simply scrolls away with it.
-            if (phone.matches) return;
             const box = hero.getBoundingClientRect();
-            const next = Math.max(0, Math.min(1, -box.top / (box.height * 0.85)));
+            // On phones the title heads a CV and simply scrolls away with it.
+            const next = phone.matches ? 0 : Math.max(0, Math.min(1, -box.top / (box.height * 0.85)));
             if (next === scrolled) return;
             scrolled = next;
             ticker.kick();
         };
 
-        measure();
-        onScroll();
+        const onResize = () => {
+            measure();
+            onScroll();
+        };
+
+        onResize();
         document.fonts?.ready.then(measure);
         addEventListener('pointermove', onPointer, { passive: true });
         // capture: the scroll container varies per route (#main or the window)
         addEventListener('scroll', onScroll, { capture: true, passive: true });
-        addEventListener('resize', measure);
+        addEventListener('resize', onResize);
 
         return () => {
             ticker.stop();
@@ -265,7 +268,7 @@ const AuroraTitle: React.FC<AuroraTitleProps> = ({ greeting, name }) => {
             offs.forEach(off => off());
             removeEventListener('pointermove', onPointer);
             removeEventListener('scroll', onScroll, true);
-            removeEventListener('resize', measure);
+            removeEventListener('resize', onResize);
         };
     }, [live]);
 

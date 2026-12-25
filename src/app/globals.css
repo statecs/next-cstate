@@ -2126,10 +2126,17 @@ html.xray img:not([alt]) {
     .aurora-egg-note p {
         animation: none;
     }
+    .aurora-egg-treats {
+        display: none;
+    }
 }
 
 html.noanim .aurora-egg-note p {
     animation: none;
+}
+
+html.noanim .aurora-egg-treats {
+    display: none;
 }
 
 /* --- mobile section pill (FloatingHeader) --- */
@@ -4352,14 +4359,19 @@ html.noanim .aurora-voice-stage {
 
 @media (prefers-reduced-motion: reduce) {
     .aurora-tl-more.open,
+    .aurora-tl-toggle svg,
     .aurora-nav-marker,
-    .aurora-nav-links a span {
+    .aurora-nav-links a span,
+    .aurora-related .arr,
+    .aurora-cv .aurora-card::after,
+    .aurora-cv .aurora-post > a::after {
         animation: none !important;
         transition: none !important;
     }
 }
 
-html.noanim :is(.aurora-tl-more.open, .aurora-nav-marker, .aurora-nav-links a span) {
+html.noanim :is(.aurora-tl-more.open, .aurora-tl-toggle svg, .aurora-nav-marker, .aurora-nav-links a span, .aurora-related .arr),
+html.noanim .aurora-cv :is(.aurora-card, .aurora-post > a)::after {
     animation: none !important;
     transition: none !important;
 }

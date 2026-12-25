@@ -29,7 +29,12 @@ const JourneyItem = ({ item, index }: { item: JourneyEntry; index: number }) => 
 
     // A link straight to this entry shows it opened.
     useEffect(() => {
-        if (window.location.hash === `#${slug}`) setOpen(true);
+        const openIfLinked = () => {
+            if (window.location.hash === `#${slug}`) setOpen(true);
+        };
+        openIfLinked();
+        window.addEventListener('hashchange', openIfLinked);
+        return () => window.removeEventListener('hashchange', openIfLinked);
     }, [slug]);
 
     return (
