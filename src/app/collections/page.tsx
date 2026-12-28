@@ -7,22 +7,24 @@ import { getEditorialSeo } from '@/utils/helpers';
 import FilterableCollections from './FilterableCollections';
 import { Item } from '@/types/items.d'; 
 
+/** Only what a card shows. The list goes to the browser, private entries included. */
+const cardOf = (entry: PhotoCollection) => ({
+    slug: entry.slug,
+    title: entry.title,
+    photosCollection: {
+        items: entry.photosCollection.items.slice(0, 1).map(({fullSize, base64}) => ({fullSize, base64}))
+    },
+    sys: entry.sys ? {published: entry.sys.published} : undefined
+});
+
 const CollectionsPage = async () => {
     const { isEnabled: isDraftModeEnabled } = await draftMode();
     const { collections, writings, caseStudies } = await fetchAllData(isDraftModeEnabled);
     if (!collections && !writings && !caseStudies) redirect('/');
 
     const allItems: Item[] = [
-        ...(collections || []).map(item => ({
-            ...item,
-            type: 'collection' as const,
-            sys: item.sys ? { published: item.sys.published } : undefined
-        })),
-        ...(writings || []).map(item => ({
-            ...item,
-            type: 'writing' as const,
-            sys: item.sys ? { published: item.sys.published } : undefined
-        })),
+        ...(collections || []).map(item => ({...cardOf(item), type: 'collection' as const})),
+        ...(writings || []).map(item => ({...cardOf(item), type: 'writing' as const})),
         ...(caseStudies || []).map(item => ({
             slug: item.slug,
             title: item.title,

@@ -1,13 +1,13 @@
 import { getKindeServerSession } from "@kinde-oss/kinde-auth-nextjs/server";
 import { NextResponse } from 'next/server';
+import { isSignedIn } from '@/utils/session';
 
 export async function GET() {
-  const { isAuthenticated, getUser, getAccessToken } = getKindeServerSession();
-  
-  if (!await isAuthenticated()) {
+  if (!(await isSignedIn())) {
     return NextResponse.json({ error: 'Not authenticated' }, { status: 200 });
   }
 
+  const { getUser, getAccessToken } = getKindeServerSession();
   const [user, accessTokenData] = await Promise.all([getUser(), getAccessToken()]);
 
   if (!user?.id || !accessTokenData?.org_code || !accessTokenData?.sub) {

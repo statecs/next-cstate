@@ -5,8 +5,12 @@ import PageHeader from '@/components/PageHeader';
 import PhotoCarousel from '@/components/PhotoCarousel';
 import config from '@/utils/config';
 import {fetchAllWritings, fetchWriting} from '@/utils/contentful';
-import {getPhotoSeo} from '@/utils/helpers';
+import {getPhotoSeo, withoutText} from '@/utils/helpers';
+import {isSignedIn, redirectToLogin} from '@/utils/session';
 import { FloatingHeader } from '@/components/ListLayout/FloatingHeader';
+
+// Reads the session, which a prerendered page can't.
+export const dynamic = 'force-dynamic';
 
 interface Props {
     params: Promise<{collection: string; photo: string}>;
@@ -15,9 +19,10 @@ interface Props {
 const getCollectionAndPhoto = async (
     collectionSlug: string,
     photoSlug: string,
-    preview: boolean = false
+    {preview = false, hidePrivateText = false} = {}
 ) => {
-    const collection = await fetchWriting(collectionSlug, preview);
+    const entry = await fetchWriting(collectionSlug, preview);
+    const collection = entry && hidePrivateText && !entry.isPublic ? withoutText(entry) : entry;
     const photo = collection?.photosCollection.items.find(p => p.slug === photoSlug);
 
     return {collection, photo};
@@ -29,9 +34,10 @@ const PhotoPage = async (props: Props) => {
   const {collection, photo} = await getCollectionAndPhoto(
       params.collection,
       params.photo,
-      isDraftModeEnabled
+      {preview: isDraftModeEnabled}
   );
   if (!collection) redirect('/');
+  if (!collection.isPublic && !(await isSignedIn())) redirectToLogin(`/writing/${params.collection}`);
   if (!photo) notFound();
 
   return (
@@ -94,7 +100,7 @@ export const generateStaticParams = async () => {
 
 export const generateMetadata = async (props: Props) => {
   const params = await props.params;
-  const {collection, photo} = await getCollectionAndPhoto(params.collection, params.photo);
+  const {collection, photo} = await getCollectionAndPhoto(params.collection, params.photo, {hidePrivateText: true});
   if (!collection || !photo) return null;
 
   return {...config.seo, ...getPhotoSeo(collection, photo)};

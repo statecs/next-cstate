@@ -15,7 +15,6 @@ const estimateReadTime = (description: any): number => {
 };
 
 interface Props {
-  params: { collection: string };
   collection: any;
   isAuthenticated: boolean;
   roles: any[];
@@ -24,23 +23,12 @@ interface Props {
 }
 
 export const CollectionPageServer: React.FC<Props> = ({
-  params,
   collection,
   isAuthenticated,
   roles,
   related
 }) => {
   if (!collection) return notFound();
-
-  if (!collection.isPublic && !isAuthenticated) {
-    const baseUrl = process.env.NEXT_PUBLIC_URL;
-
-    if (!baseUrl) {
-      throw new Error('NEXT_PUBLIC_URL is not set in the environment');
-    }
-
-    redirect(`${baseUrl}/api/auth/login?post_login_redirect_url=${baseUrl}/writing/${params.collection}`);
-  }
 
   if (isAuthenticated) {
     const isNewUser = roles.some(role => role.key === 'new-users');

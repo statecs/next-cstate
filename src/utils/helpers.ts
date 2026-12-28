@@ -19,6 +19,19 @@ export const getTransformedContentfulImageUrl = (url: string = '') => {
     );
 };
 
+/**
+ * An entry without its text. The tags in <head> are built from the text and are
+ * sent to everyone, also when the page itself asks for a login.
+ */
+export const withoutText = (collection: PhotoCollection): PhotoCollection => ({
+    ...collection,
+    description: '',
+    photosCollection: {
+        ...collection.photosCollection,
+        items: collection.photosCollection.items.map(photo => ({...photo, description: ''}))
+    }
+});
+
 export const getCollectionSeo = (collection: PhotoCollection) => {
     if (!collection) return {};
 

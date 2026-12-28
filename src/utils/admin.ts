@@ -1,5 +1,6 @@
 import 'server-only';
 import {getKindeServerSession} from '@kinde-oss/kinde-auth-nextjs/server';
+import {isSignedIn} from './session';
 
 /**
  * Kinde has no admin role — every signed-in user carries the default
@@ -20,10 +21,9 @@ export const isAdminSession = async (): Promise<boolean> => {
     const allowed = adminEmails();
     if (allowed.length === 0) return false;
 
-    const {isAuthenticated, getUser} = getKindeServerSession();
-    if (!(await isAuthenticated())) return false;
+    if (!(await isSignedIn())) return false;
 
-    const user = await getUser();
+    const user = await getKindeServerSession().getUser();
     const email = user?.email?.trim().toLowerCase();
 
     return Boolean(email && allowed.includes(email));
