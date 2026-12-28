@@ -1,9 +1,8 @@
-import { getKindeServerSession } from "@kinde-oss/kinde-auth-nextjs/server";
 import { NextResponse } from 'next/server';
+import { isSignedIn } from '@/utils/session';
 
 export async function GET() {
-  const { isAuthenticated } = getKindeServerSession();
-  const authStatus = (await isAuthenticated()) === true;
+  const authStatus = await isSignedIn();
 
   return NextResponse.json(
     { isAuthenticated: authStatus },

@@ -1,16 +1,16 @@
 import {draftMode} from 'next/headers';
-import {notFound, redirect} from 'next/navigation';
+import {notFound} from 'next/navigation';
 import { ArticleText } from '@/components/PageHeader';
 import BannerPhotoCollection from '@/components/BannerPhotoCollection';
 import config from '@/utils/config';
 import {fetchAllCollections, fetchAllCaseStudies, fetchCaseStudy, fetchCollection, fetchCollectionNavigation, fetchRelatedIndex} from '@/utils/contentful';
 import {buildProjectIndex, entryYear} from '@/utils/projectIndex';
-import {getCollectionSeo} from '@/utils/helpers';
+import {getCollectionSeo, withoutText} from '@/utils/helpers';
 import {caseStudyItem, findRelated, normalizeTags, projectItem} from '@/utils/related';
 import RelatedPosts from '@/components/RelatedPosts';
 import { ScrollArea } from '@/components/SideMenu/ScrollArea';
 import { FloatingHeader } from '@/components/ListLayout/FloatingHeader';
-import { getKindeServerSession } from "@kinde-oss/kinde-auth-nextjs/server";
+import { isSignedIn, redirectToLogin } from '@/utils/session';
 import { CaseStudyPage } from '@/components/CaseStudy/CaseStudyPage';
 import { CaseStudyHeader } from '@/components/CaseStudy/CaseStudyHeader';
 
@@ -26,8 +26,7 @@ const assetOf = (url: string) => url.split('/')[4];
 const CollectionPage = async (props: Props) => {
     const params = await props.params;
     const {isEnabled: isDraftModeEnabled} = await draftMode();
-    const { isAuthenticated } = getKindeServerSession();
-    const authStatus = (await isAuthenticated()) === true;
+    const authStatus = await isSignedIn();
 
     const collection = await fetchCollection(params.collection, isDraftModeEnabled);
 
@@ -44,10 +43,7 @@ const CollectionPage = async (props: Props) => {
         const caseStudy = await fetchCaseStudy(params.collection, isDraftModeEnabled);
         if (!caseStudy) return notFound();
 
-        if (caseStudy.isPublic === false && !authStatus) {
-            const baseUrl = process.env.NEXT_PUBLIC_URL;
-            redirect(`${baseUrl}/api/auth/login?post_login_redirect_url=${baseUrl}/projects`);
-        }
+        if (caseStudy.isPublic === false && !authStatus) redirectToLogin('/projects');
 
         const related = findRelated(
             caseStudyItem(caseStudy),
@@ -69,10 +65,7 @@ const CollectionPage = async (props: Props) => {
         );
     }
 
-    if (collection?.isPublic == false && !authStatus) {
-        const baseUrl = process.env.NEXT_PUBLIC_URL;
-        redirect(`${baseUrl}/api/auth/login?post_login_redirect_url=${baseUrl}/projects`);
-    }
+    if (collection.isPublic === false && !authStatus) redirectToLogin('/projects');
 
     const relatedProjects = (
         <RelatedPosts
@@ -177,7 +170,7 @@ export const generateMetadata = async (props: Props) => {
         };
     }
 
-    const collectionSeo = getCollectionSeo(collection);
+    const collectionSeo = getCollectionSeo(collection.isPublic === false ? withoutText(collection) : collection);
     return {...config.seo, ...collectionSeo};
 };
 

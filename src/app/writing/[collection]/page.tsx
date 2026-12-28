@@ -1,9 +1,9 @@
 import { draftMode } from 'next/headers';
 import { fetchWriting, fetchRelatedIndex } from '@/utils/contentful';
-import { getCollectionSeo } from '@/utils/helpers';
+import { getCollectionSeo, withoutText } from '@/utils/helpers';
 import config from '@/utils/config';
 import { CollectionPageClient } from './CollectionPageClient';
-import { getKindeServerSession } from "@kinde-oss/kinde-auth-nextjs/server";
+import { isSignedIn, redirectToLogin } from '@/utils/session';
 import { findRelated, writingItem } from '@/utils/related';
 import RelatedPosts from '@/components/RelatedPosts';
 
@@ -16,7 +16,7 @@ export const generateMetadata = async (props: Props) => {
   const collection = await fetchWriting(params.collection);
   if (!collection) return null;
 
-  const collectionSeo = getCollectionSeo(collection);
+  const collectionSeo = getCollectionSeo(collection.isPublic ? collection : withoutText(collection));
   return {...config.seo, ...collectionSeo};
 };
 
@@ -27,8 +27,9 @@ export default async function CollectionPage(props: Props) {
   const { isEnabled: isDraftModeEnabled } = await draftMode();
   const collection = await fetchWriting(params.collection, isDraftModeEnabled);
 
-  const { isAuthenticated } = getKindeServerSession();
-  const authStatus = (await isAuthenticated()) === true;
+  const authStatus = await isSignedIn();
+
+  if (collection && !collection.isPublic && !authStatus) redirectToLogin(`/writing/${params.collection}`);
 
   const related = collection
     ? findRelated(writingItem(collection), await fetchRelatedIndex(isDraftModeEnabled), { includePrivate: authStatus })
@@ -36,7 +37,6 @@ export default async function CollectionPage(props: Props) {
 
   return (
     <CollectionPageClient
-      params={params}
       collection={collection}
       serverAuthStatus={authStatus}
       related={<RelatedPosts items={related} from="writing" />}

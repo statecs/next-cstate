@@ -6,14 +6,12 @@ import { useAuthStatus } from '@/contexts/AuthContext';
 import { CollectionPageServer } from './CollectionPageServer';
 
 interface Props {
-    params: { collection: string };
     collection: any;
     serverAuthStatus: boolean;
     related?: React.ReactNode;
   }
 
 export const CollectionPageClient: React.FC<Props> = ({
-  params,
   collection,
   serverAuthStatus,
   related
@@ -29,7 +27,6 @@ export const CollectionPageClient: React.FC<Props> = ({
 
   return (
     <CollectionPageServer
-      params={params}
       collection={collection}
       isAuthenticated={authStatus}
       roles={roles}
