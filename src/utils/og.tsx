@@ -1,5 +1,16 @@
 import {ImageResponse} from '@vercel/og';
 
+/**
+ * The renderer can't read WebP. Dropping `fm=webp` isn't enough, as Contentful then
+ * sends the original file, which may itself be WebP, so ask for a JPEG outright.
+ */
+const toOgPhotoUrl = (photo: string) => {
+    const url = new URL(photo);
+    url.searchParams.set('fm', 'jpg');
+    url.searchParams.set('w', '800');
+    return url.toString();
+};
+
 export const getOgImage = async (photos: string[]) => {
     return new ImageResponse(
         (
@@ -8,25 +19,21 @@ export const getOgImage = async (photos: string[]) => {
                     {photos.map((photo, index) => {
                         const className =
                             photos.length > 1
-                                ? `flex w-full bg-gray-100 w-1/2 h-1/2 bg-cover bg-center bg-no-repeat ${
+                                ? `flex w-full bg-gray-100 w-1/2 h-1/2 ${
                                       index % 2 === 0 ? 'border-r-4 border-white' : ''
                                   } ${index < 2 ? 'border-b-4 border-white' : ''}`
-                                : 'bg-no-repeat bg-cover bg-center bg-no-repeat w-full h-full absolute';
+                                : 'w-full h-full absolute';
 
                         return (
                             <div
                                 key={photo}
                                 tw={className}
                                 style={photos.length > 1 ? {
-                                    backgroundImage: `url(${photo
-                                        .replace('fm=webp', '')
-                                        .replace('w=1800', 'w=800')})`,
+                                    backgroundImage: `url(${toOgPhotoUrl(photo)})`,
                                     backgroundSize: '100% 130%',
                                     backgroundPosition: '0 -15%'
                                 } : {
-                                    backgroundImage: `url(${photo
-                                        .replace('fm=webp', '')
-                                        .replace('w=1800', 'w=800')})`,
+                                    backgroundImage: `url(${toOgPhotoUrl(photo)})`,
                                     backgroundSize: 'cover',
                                     backgroundPosition: 'center',
                                     backgroundRepeat: 'no-repeat', 

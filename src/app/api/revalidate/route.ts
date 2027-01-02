@@ -15,15 +15,20 @@ const refreshSuggestions = async () => {
 
 /**
  * POST handler for Contentful webhook revalidation
- * Triggered when content is published/unpublished/deleted in Contentful
+ * Triggered when content is published/unpublished/deleted in Contentful, and by
+ * release.js after a deploy.
+ *
+ * There is deliberately no GET handler: this URL is public, and opening it must
+ * not be a way to clear the cache. Admins refresh through /api/admin/revalidate.
  */
 export async function POST(request: NextRequest) {
     try {
         // 1. Verify webhook secret
         const authHeader = request.headers.get('authorization');
-        const expectedToken = `Bearer ${process.env.CONTENTFUL_WEBHOOK_SECRET}`;
+        const secret = process.env.CONTENTFUL_WEBHOOK_SECRET;
 
-        if (!authHeader || authHeader !== expectedToken) {
+        // Without a secret nobody gets in, or "Bearer undefined" would match.
+        if (!secret || authHeader !== `Bearer ${secret}`) {
             console.error('[Webhook] Unauthorized request');
             return NextResponse.json(
                 {error: 'Unauthorized'},
@@ -41,6 +46,13 @@ export async function POST(request: NextRequest) {
         const action = request.headers.get('x-contentful-topic') || 'unknown';
 
         console.log(`[Webhook] ${action} - ${contentType} - ${entryId}`);
+
+        // A new build is live: refresh everything
+        if (action === 'deploy') {
+            await invalidateCache();
+            revalidatePath('/', 'layout');
+            return NextResponse.json({revalidated: true, action, timestamp: Date.now()});
+        }
 
         // 3. Selective cache invalidation based on content type
         switch (contentType) {
@@ -197,50 +209,6 @@ export async function POST(request: NextRequest) {
         console.error('[Webhook] Error processing webhook:', error);
         return NextResponse.json(
             {error: 'Internal server error', message: String(error)},
-            {status: 500}
-        );
-    }
-}
-
-/**
- * GET handler for manual full cache clear
- * Usage: curl -X GET https://cstate.se/api/revalidate \
- *             -H "Authorization: Bearer {secret}"
- */
-export async function GET(request: NextRequest) {
-    try {
-        // Verify auth
-        const authHeader = request.headers.get('authorization');
-        const expectedToken = `Bearer ${process.env.CONTENTFUL_WEBHOOK_SECRET}`;
-
-        if (!authHeader || authHeader !== expectedToken) {
-            console.error('[Manual Clear] Unauthorized request');
-            return NextResponse.json(
-                {error: 'Unauthorized'},
-                {status: 401}
-            );
-        }
-
-        console.log('[Manual Clear] Clearing all cache...');
-
-        // Clear all cache
-        await invalidateCache();
-
-        // Revalidate all paths
-        await revalidatePath('/', 'layout');
-
-        console.log('[Manual Clear] Complete');
-
-        return NextResponse.json({
-            cleared: true,
-            message: 'All cache cleared and paths revalidated',
-            timestamp: Date.now()
-        });
-
-    } catch (error) {
-        console.error('[Manual Clear] Error:', error);
-        return NextResponse.json(
-            {error: 'Failed to clear cache', message: String(error)},
             {status: 500}
         );
     }
