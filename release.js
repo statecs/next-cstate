@@ -133,8 +133,13 @@ async function deploy() {
             try {
                 console.log(`Revalidating cache at ${baseUrl}/api/revalidate ...`);
                 const res = await fetch(`${baseUrl}/api/revalidate`, {
-                    method: 'GET',
-                    headers: { Authorization: `Bearer ${secret}` }
+                    method: 'POST',
+                    headers: {
+                        Authorization: `Bearer ${secret}`,
+                        'Content-Type': 'application/json',
+                        'X-Contentful-Topic': 'deploy'
+                    },
+                    body: '{}'
                 });
                 const body = await res.text();
                 if (res.ok) {
